@@ -1,0 +1,465 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/justwatch_attribution.dart';
+import '../../../../domain/models/movie_detail.dart';
+import '../../../core/catalog/filter_options.dart';
+
+class MovieResultCard extends StatelessWidget {
+  const MovieResultCard({super.key, required this.movie});
+
+  final MovieDetail movie;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final meta = <String>[
+      if (movie.year != null) '${movie.year}',
+      formatRuntime(movie.runtimeMinutes),
+    ];
+    final place = <String>[
+      labelFor(originCountries, movie.originCountryCode),
+      labelFor(originalLanguages, movie.originalLanguageCode),
+    ].where((String value) => value.isNotEmpty).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      children: <Widget>[
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+          decoration: BoxDecoration(
+            color: AppTheme.cardColor(context),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AppTheme.emerald, width: 1.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              _Poster(url: movie.posterUrl, title: movie.title),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      movie.title,
+                      key: const Key('movie_title'),
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (movie.originalTitle.isNotEmpty &&
+                        movie.originalTitle != movie.title) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        movie.originalTitle,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    Text(meta.join(' · '), style: theme.textTheme.bodyMedium),
+                    if (place.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        place.join(' / '),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    if (movie.genres.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[
+                          for (final genre in movie.genres) Chip(label: Text(genre)),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    _Line(
+                      label: '감독',
+                      value: movie.directors.isEmpty ? '정보 없음' : movie.directors.join(', '),
+                    ),
+                    const SizedBox(height: 8),
+                    _Line(label: '출연', value: _castLine(movie.cast)),
+                    const SizedBox(height: 16),
+                    Text(movie.overview, style: theme.textTheme.bodyLarge),
+                    const SizedBox(height: 20),
+                    const _SectionTitle('평점'),
+                    const SizedBox(height: 8),
+                    if (movie.ratings.isEmpty)
+                      const Text('평점 정보가 없습니다.')
+                    else
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: <Widget>[
+                          for (final rating in movie.ratings)
+                            _ScoreChip(source: rating.source, value: rating.value),
+                        ],
+                      ),
+                    const SizedBox(height: 20),
+                    const _SectionTitle('평론 한줄'),
+                    const SizedBox(height: 8),
+                    if (movie.criticQuotes.isEmpty)
+                      Text(
+                        '표시할 한줄평이 없습니다.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      )
+                    else
+                      for (final quote in movie.criticQuotes) ...<Widget>[
+                        _QuoteTile(quote: quote),
+                        const SizedBox(height: 8),
+                      ],
+                    const SizedBox(height: 12),
+                    const _SectionTitle('사용자 리뷰'),
+                    const SizedBox(height: 8),
+                    if (movie.reviews.isEmpty)
+                      Text(
+                        '등록된 리뷰가 없습니다.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      )
+                    else
+                      for (final review in movie.reviews) ...<Widget>[
+                        _ReviewTile(review: review),
+                        const SizedBox(height: 8),
+                      ],
+                    const SizedBox(height: 12),
+                    const _SectionTitle('어디서 볼까'),
+                    const SizedBox(height: 8),
+                    _WatchGroup(title: '스트리밍', offers: movie.flatrate),
+                    _WatchGroup(title: '대여', offers: movie.rent),
+                    _WatchGroup(title: '구매', offers: movie.buy),
+                    if (movie.flatrate.isEmpty && movie.rent.isEmpty && movie.buy.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text(
+                          '한국에서 제공 중인 정보를 찾지 못했습니다.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    JustWatchAttribution(
+                      key: const Key('justwatch_attribution'),
+                      link: movie.justWatchLink,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _castLine(List<CastMember> cast) {
+    if (cast.isEmpty) {
+      return '정보 없음';
+    }
+    return cast
+        .map((CastMember member) {
+          final character = member.character;
+          if (character == null || character.isEmpty) {
+            return member.name;
+          }
+          return '${member.name} ($character)';
+        })
+        .join(', ');
+  }
+}
+
+class _Poster extends StatelessWidget {
+  const _Poster({required this.url, required this.title});
+
+  final String? url;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final placeholder = _PosterFallback(title: title);
+    final imageUrl = url;
+    if (imageUrl == null) {
+      return placeholder;
+    }
+    return SizedBox(
+      height: 280,
+      width: double.infinity,
+      child: Image.network(
+        imageUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
+          return placeholder;
+        },
+        loadingBuilder: (BuildContext context, Widget child, ImageChunkEvent? progress) {
+          if (progress == null) {
+            return child;
+          }
+          return const ColoredBox(
+            color: AppTheme.zinc900,
+            child: Center(child: CircularProgressIndicator()),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PosterFallback extends StatelessWidget {
+  const _PosterFallback({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 280,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[Color(0xFF312E81), AppTheme.zinc900],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Icon(Icons.movie_outlined, size: 42, color: Colors.white70),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+    );
+  }
+}
+
+class _Line extends StatelessWidget {
+  const _Line({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(
+        children: <InlineSpan>[
+          TextSpan(
+            text: '$label  ',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          TextSpan(text: value),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScoreChip extends StatelessWidget {
+  const _ScoreChip({required this.source, required this.value});
+
+  final String source;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(label: Text('$source $value'));
+  }
+}
+
+class _QuoteTile extends StatelessWidget {
+  const _QuoteTile({required this.quote});
+
+  final CriticQuote quote;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final author = quote.author;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              author == null || author.isEmpty ? quote.source : '${quote.source} · $author',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(quote.text),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ReviewTile extends StatelessWidget {
+  const _ReviewTile({required this.review});
+
+  final UserReview review;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final rating = review.rating;
+    final content = review.content.length > 400
+        ? '${review.content.substring(0, 400).trim()}…'
+        : review.content;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text(
+              rating == null ? review.author : '${review.author}  ${rating.toStringAsFixed(1)}',
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 6),
+            Text(content),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WatchGroup extends StatelessWidget {
+  const _WatchGroup({required this.title, required this.offers});
+
+  final String title;
+  final List<WatchOffer> offers;
+
+  @override
+  Widget build(BuildContext context) {
+    if (offers.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(title, style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final offer in offers) _ProviderChip(offer: offer),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProviderChip extends StatelessWidget {
+  const _ProviderChip({required this.offer});
+
+  final WatchOffer offer;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final logo = offer.logoUrl;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                width: 28,
+                height: 28,
+                child: logo == null
+                    ? _Letter(name: offer.providerName)
+                    : Image.network(
+                        logo,
+                        fit: BoxFit.cover,
+                        errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
+                          return _Letter(name: offer.providerName);
+                        },
+                      ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(offer.providerName),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Letter extends StatelessWidget {
+  const _Letter({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final letter = name.isEmpty ? '?' : String.fromCharCode(name.runes.first);
+    return ColoredBox(
+      color: AppTheme.indigo,
+      child: Center(
+        child: Text(
+          letter,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}

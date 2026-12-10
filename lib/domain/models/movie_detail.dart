@@ -1,0 +1,139 @@
+enum WatchOfferType { flatrate, rent, buy }
+
+class WatchOffer {
+  const WatchOffer({
+    required this.providerName,
+    required this.type,
+    this.logoUrl,
+  });
+
+  final String providerName;
+  final WatchOfferType type;
+  final String? logoUrl;
+}
+
+class CastMember {
+  const CastMember({required this.name, this.character});
+
+  final String name;
+  final String? character;
+}
+
+class RatingScore {
+  const RatingScore({required this.source, required this.value});
+
+  final String source;
+  final String value;
+}
+
+class UserReview {
+  const UserReview({
+    required this.author,
+    required this.content,
+    this.rating,
+    this.createdAt,
+  });
+
+  final String author;
+  final String content;
+  final double? rating;
+  final String? createdAt;
+}
+
+class MovieDetail {
+  const MovieDetail({
+    required this.id,
+    required this.title,
+    required this.originalTitle,
+    required this.genres,
+    required this.directors,
+    required this.cast,
+    required this.overview,
+    required this.ratings,
+    required this.reviews,
+    required this.criticQuotes,
+    required this.flatrate,
+    required this.rent,
+    required this.buy,
+    this.posterUrl,
+    this.year,
+    this.runtimeMinutes,
+    this.originCountryCode,
+    this.originalLanguageCode,
+    this.justWatchLink,
+  });
+
+  final int id;
+  final String title;
+  final String originalTitle;
+  final String? posterUrl;
+  final int? year;
+  final int? runtimeMinutes;
+  final List<String> genres;
+  final List<String> directors;
+  final List<CastMember> cast;
+  final String overview;
+  final List<RatingScore> ratings;
+  final List<UserReview> reviews;
+  final List<CriticQuote> criticQuotes;
+  final List<WatchOffer> flatrate;
+  final List<WatchOffer> rent;
+  final List<WatchOffer> buy;
+  final String? originCountryCode;
+  final String? originalLanguageCode;
+  final String? justWatchLink;
+
+  MovieDetail copyWith({
+    List<RatingScore>? ratings,
+    List<UserReview>? reviews,
+    List<CriticQuote>? criticQuotes,
+  }) {
+    return MovieDetail(
+      id: id,
+      title: title,
+      originalTitle: originalTitle,
+      posterUrl: posterUrl,
+      year: year,
+      runtimeMinutes: runtimeMinutes,
+      genres: genres,
+      directors: directors,
+      cast: cast,
+      overview: overview,
+      ratings: ratings ?? this.ratings,
+      reviews: reviews ?? this.reviews,
+      criticQuotes: criticQuotes ?? this.criticQuotes,
+      flatrate: flatrate,
+      rent: rent,
+      buy: buy,
+      originCountryCode: originCountryCode,
+      originalLanguageCode: originalLanguageCode,
+      justWatchLink: justWatchLink,
+    );
+  }
+}
+
+class CriticQuote {
+  const CriticQuote({required this.source, required this.text, this.author});
+
+  final String source;
+  final String text;
+  final String? author;
+}
+
+/// 평론 한줄을 만들 때 구현체에 넘기는 재료.
+///
+/// 공식 무료 평론 API가 없으므로 지금은 리뷰 발췌와 평점만 채웁니다.
+/// 다른 출처를 붙일 때도 이 요청 객체를 그대로 사용합니다.
+class CriticQuoteQuery {
+  const CriticQuoteQuery({
+    required this.movieId,
+    required this.reviews,
+    required this.ratings,
+    this.imdbId,
+  });
+
+  final int movieId;
+  final String? imdbId;
+  final List<UserReview> reviews;
+  final List<RatingScore> ratings;
+}
