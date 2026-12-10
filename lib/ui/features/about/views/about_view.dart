@@ -47,7 +47,7 @@ class AboutView extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'IMDb, Rotten Tomatoes, Metacritic 점수는 IMDb ID로 OMDb API를 조회합니다. OMDb 키가 없으면 이 점수는 빠지고 TMDB 평점만 남습니다.',
+              'IMDb, Rotten Tomatoes, Metacritic 점수는 IMDb ID로 OMDb API를 조회합니다. OMDb 하루 한도를 넘기면 이 점수는 빠지고 TMDB 평점만 남습니다.',
               style: muted,
             ),
             const SizedBox(height: 24),
@@ -62,18 +62,10 @@ class AboutView extends ConsumerWidget {
             const SizedBox(height: 8),
             Text(
               config.demoMode
-                  ? '지금 데모 모드입니다. TMDB 토큰이 없거나 DEMO_MODE가 켜져 있습니다.'
-                  : 'TMDB 실데이터로 동작합니다.',
+                  ? '지금 데모 모드입니다. DEMO_MODE가 켜져 있거나 API_BASE_URL이 비어 있습니다.'
+                  : 'TMDB 실데이터로 동작합니다. 키는 앱에 없고, 무비가챠 프록시 서버가 TMDB와 OMDb를 대신 호출합니다.',
               style: muted,
             ),
-            if (!config.demoMode && !config.hasOmdbKey)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'OMDb 키가 없어 IMDb, Rotten Tomatoes, Metacritic은 표시하지 않습니다.',
-                  style: muted,
-                ),
-              ),
           ],
         ),
       ),

@@ -1,4 +1,5 @@
 import '../../core/network/json_http.dart';
+import '../../core/network/proxy_endpoint.dart';
 import '../../domain/models/discover_page.dart';
 import '../../domain/models/genre.dart';
 import '../../domain/models/movie_detail.dart';
@@ -7,17 +8,14 @@ import '../models/tmdb_movie_payload.dart';
 import '../models/tmdb_parser.dart';
 
 class TmdbService {
-  TmdbService({required this._http, required this.accessToken});
-
-  static const String _host = 'api.themoviedb.org';
+  TmdbService({required this._http, required this.endpoint});
 
   final JsonHttp _http;
-  final String accessToken;
 
-  Map<String, String> get _headers => <String, String>{
-    'Authorization': 'Bearer $accessToken',
-    'Accept': 'application/json',
-  };
+  /// 프록시의 `/tmdb/3/...` 경로로 보냅니다. TMDB 토큰은 프록시가 붙입니다.
+  final ProxyEndpoint endpoint;
+
+  Map<String, String> get _headers => ProxyEndpoint.headers;
 
   Future<List<Genre>> genres() async {
     final json = await _http.get(
@@ -76,6 +74,6 @@ class TmdbService {
   }
 
   Uri _uri(String path, Map<String, String> query) {
-    return Uri.https(_host, path, query);
+    return endpoint.uri('/tmdb$path', query);
   }
 }

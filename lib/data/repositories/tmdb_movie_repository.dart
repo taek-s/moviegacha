@@ -78,7 +78,7 @@ class TmdbMovieRepository implements MovieRepository {
     }
     final imdbId = payload.imdbId;
     var omdbQuotaExceeded = false;
-    if (imdbId != null && _omdb.hasKey) {
+    if (imdbId != null && _omdb.enabled) {
       final lookup = await _omdb.lookup(imdbId);
       ratings.addAll(lookup.ratings);
       omdbQuotaExceeded = lookup.quotaExceeded && lookup.ratings.isEmpty;

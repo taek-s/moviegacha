@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:moviegacha/core/network/json_http.dart';
+import 'package:moviegacha/core/network/proxy_endpoint.dart';
 import 'package:moviegacha/data/providers/default_critic_quotes.dart';
 import 'package:moviegacha/data/repositories/tmdb_movie_repository.dart';
 import 'package:moviegacha/data/services/omdb_service.dart';
@@ -13,10 +14,12 @@ import 'package:moviegacha/domain/services/critic_quote_provider.dart';
 void main() {
   test('fills empty Korean text from English and keeps KR providers', () async {
     final client = MockClient((http.Request request) async {
-      if (request.url.host == 'api.themoviedb.org') {
-        expect(request.headers['Authorization'], 'Bearer test-token');
-      }
-      if (request.url.path == '/3/movie/101' &&
+      expect(request.url.host, 'proxy.test');
+      expect(request.headers['X-App'], 'moviegacha');
+      expect(request.headers.containsKey('Authorization'), isFalse);
+      expect(request.url.queryParameters.containsKey('apikey'), isFalse);
+      expect(request.url.queryParameters.containsKey('api_key'), isFalse);
+      if (request.url.path == '/tmdb/3/movie/101' &&
           request.url.queryParameters['language'] == 'ko-KR') {
         expect(
           request.url.queryParameters['append_to_response'],
@@ -56,7 +59,7 @@ void main() {
           },
         });
       }
-      if (request.url.path == '/3/movie/101' &&
+      if (request.url.path == '/tmdb/3/movie/101' &&
           request.url.queryParameters['language'] == 'en-US') {
         return _jsonResponse(<String, dynamic>{
           'id': 101,
@@ -65,7 +68,7 @@ void main() {
           'overview': 'A family scheme.',
         });
       }
-      if (request.url.path == '/3/movie/101/reviews') {
+      if (request.url.path == '/tmdb/3/movie/101/reviews') {
         return _jsonResponse(<String, dynamic>{
           'results': <Map<String, dynamic>>[
             <String, dynamic>{
@@ -76,7 +79,7 @@ void main() {
           ],
         });
       }
-      if (request.url.host == 'www.omdbapi.com') {
+      if (request.url.path == '/omdb') {
         expect(request.url.queryParameters['i'], 'tt6751668');
         return _jsonResponse(<String, dynamic>{
           'Response': 'True',
@@ -93,9 +96,10 @@ void main() {
     });
 
     final httpClient = JsonHttp(client);
+    final endpoint = ProxyEndpoint('https://proxy.test/');
     final repository = TmdbMovieRepository(
-      tmdb: TmdbService(http: httpClient, accessToken: 'test-token'),
-      omdb: OmdbService(http: httpClient, apiKey: 'omdb-key'),
+      tmdb: TmdbService(http: httpClient, endpoint: endpoint),
+      omdb: OmdbService(http: httpClient, endpoint: endpoint),
       criticQuotes: const CompositeCriticQuoteProvider(<CriticQuoteProvider>[
         MetacriticScoreQuoteProvider(),
         TmdbReviewExcerptProvider(),

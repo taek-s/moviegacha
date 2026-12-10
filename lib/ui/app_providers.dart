@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 
 import '../core/config/app_config.dart';
 import '../core/network/json_http.dart';
+import '../core/network/proxy_endpoint.dart';
 import '../data/providers/default_critic_quotes.dart';
 import '../data/repositories/mock_movie_repository.dart';
 import '../data/repositories/tmdb_movie_repository.dart';
@@ -50,11 +51,12 @@ final Provider<MovieRepository> movieRepositoryProvider = Provider<MovieReposito
     return MockMovieRepository(criticQuotes: quotes);
   }
   final httpClient = ref.watch(jsonHttpProvider);
+  final endpoint = ProxyEndpoint(config.apiBaseUrl);
   return TmdbMovieRepository(
-    tmdb: TmdbService(http: httpClient, accessToken: config.tmdbAccessToken.trim()),
+    tmdb: TmdbService(http: httpClient, endpoint: endpoint),
     omdb: OmdbService(
       http: httpClient,
-      apiKey: config.omdbApiKey,
+      endpoint: endpoint,
       cache: PreferencesOmdbRatingsCache(),
     ),
     criticQuotes: quotes,

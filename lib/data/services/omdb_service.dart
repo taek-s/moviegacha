@@ -1,4 +1,5 @@
 import '../../core/network/json_http.dart';
+import '../../core/network/proxy_endpoint.dart';
 import '../../domain/models/movie_detail.dart';
 import '../models/omdb_parser.dart';
 import 'omdb_ratings_cache.dart';
@@ -20,22 +21,26 @@ class OmdbLookup {
 class OmdbService {
   OmdbService({
     required this._http,
-    required this.apiKey,
+    required this.endpoint,
+    this.enabled = true,
     OmdbRatingsCache? cache,
   }) : _cache = cache ?? MemoryOmdbRatingsCache();
 
   final JsonHttp _http;
-  final String apiKey;
+
+  /// 프록시의 `/omdb?i=` 경로로 보냅니다. OMDb 키는 프록시가 붙입니다.
+  final ProxyEndpoint endpoint;
+
+  /// false면 OMDb를 조회하지 않고 TMDB 평점만 씁니다.
+  final bool enabled;
   final OmdbRatingsCache _cache;
   bool _quotaExceeded = false;
-
-  bool get hasKey => apiKey.trim().isNotEmpty;
 
   bool get quotaExceeded => _quotaExceeded;
 
   Future<OmdbLookup> lookup(String imdbId) async {
     final id = imdbId.trim();
-    if (!hasKey || id.isEmpty) {
+    if (!enabled || id.isEmpty) {
       return const OmdbLookup();
     }
     final cached = await _cache.read(id);
@@ -47,11 +52,8 @@ class OmdbService {
     }
     try {
       final response = await _http.getWithStatus(
-        Uri.https('www.omdbapi.com', '/', <String, String>{
-          'i': id,
-          'apikey': apiKey.trim(),
-        }),
-        headers: const <String, String>{'Accept': 'application/json'},
+        endpoint.uri('/omdb', <String, String>{'i': id}),
+        headers: ProxyEndpoint.headers,
       );
       final json = response.json;
       if (_isQuota(response.statusCode, json)) {

@@ -4,10 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:moviegacha/core/network/json_http.dart';
+import 'package:moviegacha/core/network/proxy_endpoint.dart';
 import 'package:moviegacha/data/services/omdb_ratings_cache.dart';
 import 'package:moviegacha/data/services/omdb_service.dart';
 
 void main() {
+  final endpoint = ProxyEndpoint('https://proxy.test');
+
   const imdb = <String, dynamic>{
     'Response': 'True',
     'Ratings': <Map<String, dynamic>>[
@@ -21,12 +24,14 @@ void main() {
     var calls = 0;
     final client = MockClient((http.Request request) async {
       calls += 1;
+      expect(request.url.toString(), 'https://proxy.test/omdb?i=tt6751668');
+      expect(request.headers['X-App'], 'moviegacha');
       return _json(imdb);
     });
     final cache = MemoryOmdbRatingsCache();
     final service = OmdbService(
       http: JsonHttp(client),
-      apiKey: 'omdb-key',
+      endpoint: endpoint,
       cache: cache,
     );
 
@@ -62,7 +67,7 @@ void main() {
     });
     final service = OmdbService(
       http: JsonHttp(client),
-      apiKey: 'omdb-key',
+      endpoint: endpoint,
       cache: cache,
     );
 
@@ -92,12 +97,37 @@ void main() {
         headers: const <String, String>{'content-type': 'application/json; charset=utf-8'},
       );
     });
-    final service = OmdbService(http: JsonHttp(client), apiKey: 'omdb-key');
+    final service = OmdbService(http: JsonHttp(client), endpoint: endpoint);
 
     final lookup = await service.lookup('tt9');
 
     expect(lookup.quotaExceeded, isTrue);
     expect(lookup.ratings, isEmpty);
+  });
+
+  test('a proxy 429 is treated as a quota limit', () async {
+    final client = MockClient((http.Request request) async {
+      return http.Response('{"error":"rate limited"}', 429);
+    });
+    final service = OmdbService(http: JsonHttp(client), endpoint: endpoint);
+
+    final lookup = await service.lookup('tt6751668');
+
+    expect(lookup.quotaExceeded, isTrue);
+  });
+
+  test('disabled service never calls the proxy', () async {
+    var calls = 0;
+    final client = MockClient((http.Request request) async {
+      calls += 1;
+      return _json(imdb);
+    });
+    final service = OmdbService(http: JsonHttp(client), endpoint: endpoint, enabled: false);
+
+    final lookup = await service.lookup('tt6751668');
+
+    expect(lookup.ratings, isEmpty);
+    expect(calls, 0);
   });
 }
 
