@@ -13,7 +13,7 @@ Android, iOS용 Flutter 앱입니다. 화면 언어는 한국어입니다.
 - 평점: TMDB, 그리고 OMDb를 통한 IMDb / Rotten Tomatoes / Metacritic
 - 사용자 리뷰: TMDB reviews
 - 평론 한줄: 지금은 TMDB 리뷰 발췌와 Metacritic 점수. `CriticQuoteProvider`로 다른 출처를 붙일 수 있습니다
-- 한국에서 볼 수 있는 스트리밍 / 대여 / 구매. 모든 영화의 시청 정보 옆에 JustWatch 표기
+- 한국에서 볼 수 있는 스트리밍 / 대여 / 구매. 로고를 누르면 확인된 서비스의 제목 검색으로 이동하고, 나머지는 TMDB 시청 페이지로 이동합니다. 시청 정보 옆에 JustWatch 표기
 - 정보 화면에 TMDB 고지 문구
 
 ## API 키
@@ -108,6 +108,7 @@ flutter test
 ## 한계
 
 - 평론 원문을 주는 공식 무료 API가 없습니다. 네이버, 왓챠, Rotten Tomatoes 페이지는 긁지 않습니다.
+- 시청 로고의 직접 검색은 Netflix, Watcha, Wavve, Apple TV, Apple TV+, Google Play Movies만 연결했습니다. Disney+는 공개 검색 주소를 확인하지 못했고, TVING과 쿠팡플레이는 검색 주소는 있으나 TMDB provider_id를 확인하지 못해 TMDB 시청 링크로 엽니다.
 - TMDB `with_crew`는 감독 직군만이 아니라 그 사람이 크루로 참여한 작품입니다.
 - discover의 `page`는 500이 한계입니다. 그 뒤 결과는 API가 주지 않습니다.
 - 한 번의 뽑기는 최대 8페이지만 살펴봅니다. 큰 목록에서 그 페이지가 이미 본 영화뿐이면, 목록이 끝났다고 단정하지 않고 한 번 더 뽑으라고 안내합니다.

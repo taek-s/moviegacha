@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/justwatch_attribution.dart';
 import '../../../../domain/models/movie_detail.dart';
+import '../../../../domain/watch/watch_link_resolver.dart';
 import '../../../core/catalog/filter_options.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/watch/external_watch_opener.dart';
+import '../../../core/widgets/justwatch_attribution.dart';
 
 class MovieResultCard extends StatelessWidget {
   const MovieResultCard({super.key, required this.movie});
@@ -22,6 +24,7 @@ class MovieResultCard extends StatelessWidget {
       labelFor(originalLanguages, movie.originalLanguageCode),
     ].where((String value) => value.isNotEmpty).toList();
 
+    final opener = externalWatchOpener();
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
       children: <Widget>[
@@ -137,9 +140,27 @@ class MovieResultCard extends StatelessWidget {
                     const SizedBox(height: 12),
                     const _SectionTitle('어디서 볼까'),
                     const SizedBox(height: 8),
-                    _WatchGroup(title: '스트리밍', offers: movie.flatrate),
-                    _WatchGroup(title: '대여', offers: movie.rent),
-                    _WatchGroup(title: '구매', offers: movie.buy),
+                    _WatchGroup(
+                      title: '스트리밍',
+                      offers: movie.flatrate,
+                      movieTitle: movie.title,
+                      tmdbWatchLink: movie.justWatchLink,
+                      opener: opener,
+                    ),
+                    _WatchGroup(
+                      title: '대여',
+                      offers: movie.rent,
+                      movieTitle: movie.title,
+                      tmdbWatchLink: movie.justWatchLink,
+                      opener: opener,
+                    ),
+                    _WatchGroup(
+                      title: '구매',
+                      offers: movie.buy,
+                      movieTitle: movie.title,
+                      tmdbWatchLink: movie.justWatchLink,
+                      opener: opener,
+                    ),
                     if (movie.flatrate.isEmpty && movie.rent.isEmpty && movie.buy.isEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 8),
@@ -148,6 +169,15 @@ class MovieResultCard extends StatelessWidget {
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
+                        ),
+                      ),
+                    if (movie.justWatchLink != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          key: const Key('tmdb_watch_link'),
+                          onPressed: () => _openTmdb(context, opener, movie.justWatchLink),
+                          child: const Text('TMDB/JustWatch에서 보기'),
                         ),
                       ),
                     JustWatchAttribution(
@@ -369,11 +399,28 @@ class _ReviewTile extends StatelessWidget {
   }
 }
 
+Future<void> _openTmdb(BuildContext context, WatchLinkOpener opener, String? link) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final result = await opener.openTmdb(link);
+  if (result == WatchOpenResult.failed || result == WatchOpenResult.unavailable) {
+    messenger.showSnackBar(const SnackBar(content: Text('링크를 열지 못했습니다.')));
+  }
+}
+
 class _WatchGroup extends StatelessWidget {
-  const _WatchGroup({required this.title, required this.offers});
+  const _WatchGroup({
+    required this.title,
+    required this.offers,
+    required this.movieTitle,
+    required this.tmdbWatchLink,
+    required this.opener,
+  });
 
   final String title;
   final List<WatchOffer> offers;
+  final String movieTitle;
+  final String? tmdbWatchLink;
+  final WatchLinkOpener opener;
 
   @override
   Widget build(BuildContext context) {
@@ -391,7 +438,13 @@ class _WatchGroup extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: <Widget>[
-              for (final offer in offers) _ProviderChip(offer: offer),
+              for (final offer in offers)
+                _ProviderChip(
+                  offer: offer,
+                  movieTitle: movieTitle,
+                  tmdbWatchLink: tmdbWatchLink,
+                  opener: opener,
+                ),
             ],
           ),
         ],
@@ -401,46 +454,68 @@ class _WatchGroup extends StatelessWidget {
 }
 
 class _ProviderChip extends StatelessWidget {
-  const _ProviderChip({required this.offer});
+  const _ProviderChip({
+    required this.offer,
+    required this.movieTitle,
+    required this.tmdbWatchLink,
+    required this.opener,
+  });
 
   final WatchOffer offer;
+  final String movieTitle;
+  final String? tmdbWatchLink;
+  final WatchLinkOpener opener;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final logo = offer.logoUrl;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: SizedBox(
-                width: 28,
-                height: 28,
-                child: logo == null
-                    ? _Letter(name: offer.providerName)
-                    : Image.network(
-                        logo,
-                        fit: BoxFit.cover,
-                        errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
-                          return _Letter(name: offer.providerName);
-                        },
-                      ),
+    return Material(
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _open(context),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: logo == null
+                      ? _Letter(name: offer.providerName)
+                      : Image.network(
+                          logo,
+                          fit: BoxFit.cover,
+                          errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
+                            return _Letter(name: offer.providerName);
+                          },
+                        ),
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Text(offer.providerName),
-          ],
+              const SizedBox(width: 8),
+              Text(offer.providerName),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Future<void> _open(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await opener.open(
+      providerId: offer.providerId,
+      title: movieTitle,
+      tmdbWatchLink: tmdbWatchLink,
+    );
+    if (result == WatchOpenResult.failed || result == WatchOpenResult.unavailable) {
+      messenger.showSnackBar(const SnackBar(content: Text('링크를 열지 못했습니다.')));
+    }
   }
 }
 

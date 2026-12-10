@@ -207,6 +207,7 @@ List<WatchOffer> _offers(
       WatchOffer(
         providerName: name,
         type: type,
+        providerId: readInt(item['provider_id']),
         logoUrl: tmdbImageUrl(_nullable(item['logo_path']), size: 'w92'),
       ),
     );

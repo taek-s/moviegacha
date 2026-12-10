@@ -82,6 +82,7 @@ void main() {
             'link': 'https://www.justwatch.com/kr/movie/parasite',
             'flatrate': <Map<String, dynamic>>[
               <String, dynamic>{
+                'provider_id': 8,
                 'provider_name': 'Netflix',
                 'logo_path': '/netflix.jpg',
                 'display_priority': 1,
@@ -98,6 +99,7 @@ void main() {
     expect(movie.directors, <String>['Bong Joon-ho']);
     expect(movie.cast.single.name, 'Song Kang-ho (송강호)');
     expect(movie.flatrate.single.providerName, 'Netflix');
+    expect(movie.flatrate.single.providerId, 8);
     expect(movie.flatrate.single.type, WatchOfferType.flatrate);
     expect(
       movie.flatrate.single.logoUrl,

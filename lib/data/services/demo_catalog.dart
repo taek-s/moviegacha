@@ -589,6 +589,21 @@ final List<DemoMovie> demoCatalog = <DemoMovie>[
   ),
 ];
 
+int? _demoProviderId(String name) {
+  switch (name) {
+    case 'Netflix':
+      return 8;
+    case 'Watcha':
+      return 97;
+    case 'Wavve':
+      return 356;
+    case 'Google Play 무비':
+      return 3;
+    default:
+      return null;
+  }
+}
+
 DemoMovie _movie({
   required int id,
   required String title,
@@ -638,17 +653,29 @@ DemoMovie _movie({
       criticQuotes: const <CriticQuote>[],
       flatrate: flatrate
           .map(
-            (String name) => WatchOffer(providerName: name, type: WatchOfferType.flatrate),
+            (String name) => WatchOffer(
+              providerName: name,
+              type: WatchOfferType.flatrate,
+              providerId: _demoProviderId(name),
+            ),
           )
           .toList(),
       rent: rent
           .map(
-            (String name) => WatchOffer(providerName: name, type: WatchOfferType.rent),
+            (String name) => WatchOffer(
+              providerName: name,
+              type: WatchOfferType.rent,
+              providerId: _demoProviderId(name),
+            ),
           )
           .toList(),
       buy: buy
           .map(
-            (String name) => WatchOffer(providerName: name, type: WatchOfferType.buy),
+            (String name) => WatchOffer(
+              providerName: name,
+              type: WatchOfferType.buy,
+              providerId: _demoProviderId(name),
+            ),
           )
           .toList(),
       originCountryCode: country,

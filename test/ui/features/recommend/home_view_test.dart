@@ -56,8 +56,17 @@ void main() {
     expect(find.text('기생충'), findsWidgets);
     expect(find.text('Parasite'), findsOneWidget);
     expect(find.text('한 장 더 뽑기'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('TMDB/JustWatch에서 보기'), 300);
+    expect(find.text('TMDB/JustWatch에서 보기'), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const Key('justwatch_attribution')), 300);
-    expect(find.textContaining('JustWatch'), findsOneWidget);
+    expect(find.byKey(const Key('justwatch_attribution')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('justwatch_attribution')),
+        matching: find.textContaining('JustWatch'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Netflix'), findsOneWidget);
     expect(tester.takeException(), isNull);
 

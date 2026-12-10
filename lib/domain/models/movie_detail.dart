@@ -4,11 +4,15 @@ class WatchOffer {
   const WatchOffer({
     required this.providerName,
     required this.type,
+    this.providerId,
     this.logoUrl,
   });
 
   final String providerName;
   final WatchOfferType type;
+
+  /// TMDB `provider_id`. 검색 URL을 고를 때 사용합니다.
+  final int? providerId;
   final String? logoUrl;
 }
 

@@ -42,7 +42,7 @@ class AboutView extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              '어디서 볼까 정보는 TMDB watch providers이며 제공자는 JustWatch입니다. 지역은 한국(KR)만 표시합니다.',
+              '어디서 볼까 정보는 TMDB watch providers이며 제공자는 JustWatch입니다. 로고를 누르면 확인된 서비스는 제목 검색으로 열고, 그렇지 않으면 TMDB 시청 페이지로 이동합니다. 지역은 한국(KR)만 표시합니다.',
               style: muted,
             ),
             const SizedBox(height: 12),
