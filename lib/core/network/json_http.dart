@@ -6,6 +6,13 @@ import 'package:http/http.dart' as http;
 
 import '../error/app_exception.dart';
 
+class JsonHttpResponse {
+  const JsonHttpResponse({required this.statusCode, required this.json});
+
+  final int statusCode;
+  final Map<String, dynamic>? json;
+}
+
 class JsonHttp {
   JsonHttp(this._client);
 
@@ -15,20 +22,40 @@ class JsonHttp {
     Uri uri, {
     Map<String, String>? headers,
   }) async {
+    final result = await getWithStatus(uri, headers: headers);
+    if (result.statusCode < 200 || result.statusCode >= 300 || result.json == null) {
+      throw ApiException('영화 정보를 불러오지 못했습니다. (${result.statusCode})');
+    }
+    return result.json!;
+  }
+
+  /// 본문이 JSON이면 오류 상태 코드도 그대로 돌려줍니다. OMDb 한도 응답을 구분할 때 씁니다.
+  Future<JsonHttpResponse> getWithStatus(
+    Uri uri, {
+    Map<String, String>? headers,
+  }) async {
     try {
       final response = await _client
           .get(uri, headers: headers)
           .timeout(const Duration(seconds: 20));
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw ApiException(
-          '영화 정보를 불러오지 못했습니다. (${response.statusCode})',
-        );
+      Map<String, dynamic>? decoded;
+      if (response.body.isNotEmpty) {
+        try {
+          final value = jsonDecode(response.body);
+          if (value is Map<String, dynamic>) {
+            decoded = value;
+          }
+        } on FormatException {
+          decoded = null;
+        }
       }
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) {
+      if ((response.statusCode < 200 || response.statusCode >= 300) && decoded == null) {
+        return JsonHttpResponse(statusCode: response.statusCode, json: null);
+      }
+      if (response.statusCode >= 200 && response.statusCode < 300 && decoded == null) {
         throw const ApiException('영화 정보 형식이 올바르지 않습니다.');
       }
-      return decoded;
+      return JsonHttpResponse(statusCode: response.statusCode, json: decoded);
     } on AppException {
       rethrow;
     } on TimeoutException {
@@ -37,8 +64,6 @@ class JsonHttp {
       throw const NetworkException();
     } on IOException {
       throw const NetworkException();
-    } on FormatException {
-      throw const ApiException('영화 정보 형식이 올바르지 않습니다.');
     }
   }
 }

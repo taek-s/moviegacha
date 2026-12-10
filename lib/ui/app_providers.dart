@@ -6,6 +6,7 @@ import '../core/network/json_http.dart';
 import '../data/providers/default_critic_quotes.dart';
 import '../data/repositories/mock_movie_repository.dart';
 import '../data/repositories/tmdb_movie_repository.dart';
+import '../data/services/omdb_ratings_cache.dart';
 import '../data/services/omdb_service.dart';
 import '../data/services/preferences_filter_store.dart';
 import '../data/services/tmdb_service.dart';
@@ -51,7 +52,11 @@ final Provider<MovieRepository> movieRepositoryProvider = Provider<MovieReposito
   final httpClient = ref.watch(jsonHttpProvider);
   return TmdbMovieRepository(
     tmdb: TmdbService(http: httpClient, accessToken: config.tmdbAccessToken.trim()),
-    omdb: OmdbService(http: httpClient, apiKey: config.omdbApiKey),
+    omdb: OmdbService(
+      http: httpClient,
+      apiKey: config.omdbApiKey,
+      cache: PreferencesOmdbRatingsCache(),
+    ),
     criticQuotes: quotes,
   );
 });

@@ -65,6 +65,7 @@ class MovieDetail {
     this.originCountryCode,
     this.originalLanguageCode,
     this.justWatchLink,
+    this.omdbQuotaExceeded = false,
   });
 
   final int id;
@@ -86,6 +87,9 @@ class MovieDetail {
   final String? originCountryCode;
   final String? originalLanguageCode;
   final String? justWatchLink;
+
+  /// OMDb 일일 한도 때문에 IMDb, Rotten Tomatoes, Metacritic을 가져오지 못했습니다.
+  final bool omdbQuotaExceeded;
 
   MovieDetail copyWith({
     List<RatingScore>? ratings,
@@ -112,6 +116,7 @@ class MovieDetail {
       originCountryCode: originCountryCode,
       originalLanguageCode: originalLanguageCode,
       justWatchLink: justWatchLink,
+      omdbQuotaExceeded: omdbQuotaExceeded,
     );
   }
 }

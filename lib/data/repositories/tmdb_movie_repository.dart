@@ -77,12 +77,11 @@ class TmdbMovieRepository implements MovieRepository {
       ratings.add(RatingScore(source: 'TMDB', value: _score(vote)));
     }
     final imdbId = payload.imdbId;
+    var omdbQuotaExceeded = false;
     if (imdbId != null && _omdb.hasKey) {
-      try {
-        ratings.addAll(await _omdb.ratingsForImdb(imdbId));
-      } on Object {
-        // OMDb 실패는 다른 평점 표시를 막지 않습니다.
-      }
+      final lookup = await _omdb.lookup(imdbId);
+      ratings.addAll(lookup.ratings);
+      omdbQuotaExceeded = lookup.quotaExceeded && lookup.ratings.isEmpty;
     }
 
     final quotes = await _criticQuotes.load(
@@ -93,13 +92,19 @@ class TmdbMovieRepository implements MovieRepository {
         ratings: ratings,
       ),
     );
-    return _toDetail(payload, ratings: ratings, quotes: quotes);
+    return _toDetail(
+      payload,
+      ratings: ratings,
+      quotes: quotes,
+      omdbQuotaExceeded: omdbQuotaExceeded,
+    );
   }
 
   MovieDetail _toDetail(
     TmdbMoviePayload payload, {
     required List<RatingScore> ratings,
     required List<CriticQuote> quotes,
+    required bool omdbQuotaExceeded,
   }) {
     final original = payload.originalTitle.trim();
     final localized = payload.title.trim();
@@ -125,6 +130,7 @@ class TmdbMovieRepository implements MovieRepository {
       originCountryCode: payload.originCountryCode,
       originalLanguageCode: payload.originalLanguageCode,
       justWatchLink: payload.justWatchLink,
+      omdbQuotaExceeded: omdbQuotaExceeded,
     );
   }
 

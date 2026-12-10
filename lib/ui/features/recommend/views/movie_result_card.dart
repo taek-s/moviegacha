@@ -107,6 +107,16 @@ class MovieResultCard extends StatelessWidget {
                             _ScoreChip(source: rating.source, value: rating.value),
                         ],
                       ),
+                    if (movie.omdbQuotaExceeded)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          'OMDb 일일 한도에 도달했습니다. 저장된 점수가 없으면 TMDB 평점만 보여 줍니다.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
                     const SizedBox(height: 20),
                     const _SectionTitle('평론 한줄'),
                     const SizedBox(height: 8),
