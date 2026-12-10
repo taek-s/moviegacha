@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "moviegacha-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // 같은 Cloudflare 위치에서 IP당 60초에 120회까지. 위치마다 따로 세는 근사치입니다.
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "4201",
+      "simple": { "limit": 120, "period": 60 }
+    }
+  ]
+  // 비밀 값은 여기에 넣지 않습니다. wrangler secret put TMDB_TOKEN / OMDB_KEY
+}
