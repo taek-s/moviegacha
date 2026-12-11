@@ -46,3 +46,22 @@ test('요청 제한 키는 IPv4 주소 또는 IPv6 /64', () => {
   assert.equal(rateLimitKey('2001:DB8:1:2:aaaa::1'), 'ip6:2001:db8:1:2');
   assert.equal(rateLimitKey(null), 'ip4:unknown');
 });
+
+test('OTT 목록과 OTT 필터 discover 허용', () => {
+  const list = resolveRoute('/tmdb/3/watch/providers/movie', q('watch_region=KR&language=ko-KR'));
+  assert.ok(list.ok);
+  assert.equal(list.ok && list.ttl, 24 * 3600);
+  const discover = resolveRoute(
+    '/tmdb/3/discover/movie',
+    q('watch_region=KR&with_watch_providers=8|337|1883&with_watch_monetization_types=flatrate&with_runtime.gte=60&with_runtime.lte=120'),
+  );
+  assert.ok(discover.ok);
+  assert.equal(
+    discover.ok && encodeParams(discover.params),
+    'watch_region=KR&with_runtime.gte=60&with_runtime.lte=120&with_watch_monetization_types=flatrate&with_watch_providers=8%7C337%7C1883',
+  );
+  // 비슷한 다른 경로는 계속 막습니다.
+  assert.equal(resolveRoute('/tmdb/3/watch/providers/tv', q('')).ok, false);
+  assert.equal(resolveRoute('/tmdb/3/watch/providers/regions', q('')).ok, false);
+  assert.equal(resolveRoute('/tmdb/3/movie/1/videos', q('')).ok, false);
+});

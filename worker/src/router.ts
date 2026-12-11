@@ -34,6 +34,8 @@ const TMDB_ROUTES: { pattern: RegExp; ttl: number }[] = [
   { pattern: /^\/3\/movie\/\d{1,9}\/external_ids$/, ttl: 7 * DAY },
   { pattern: /^\/3\/movie\/\d{1,9}\/watch\/providers$/, ttl: 6 * HOUR },
   { pattern: /^\/3\/search\/person$/, ttl: DAY },
+  // 필터의 "내 OTT" 목록. watch_region=KR로 부릅니다.
+  { pattern: /^\/3\/watch\/providers\/movie$/, ttl: DAY },
 ];
 
 /** 클라이언트가 보내도 버리는 인증 관련 파라미터 */
