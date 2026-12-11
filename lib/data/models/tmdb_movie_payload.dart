@@ -22,6 +22,7 @@ class TmdbMoviePayload {
     this.originCountryCode,
     this.originalLanguageCode,
     this.justWatchLink,
+    this.tagline = '',
   });
 
   final int id;
@@ -45,7 +46,11 @@ class TmdbMoviePayload {
   final List<WatchOffer> buy;
   final String? justWatchLink;
 
-  bool get needsEnglishText => title.trim().isEmpty || overview.trim().isEmpty;
+  /// 한 줄 홍보 문구. 없으면 빈 문자열.
+  final String tagline;
+
+  bool get needsEnglishText =>
+      title.trim().isEmpty || overview.trim().isEmpty || tagline.trim().isEmpty;
 
   TmdbMoviePayload mergeEmptyText(TmdbMoviePayload fallback) {
     return TmdbMoviePayload(
@@ -53,6 +58,7 @@ class TmdbMoviePayload {
       title: title.trim().isEmpty ? fallback.title : title,
       originalTitle: originalTitle.trim().isEmpty ? fallback.originalTitle : originalTitle,
       overview: overview.trim().isEmpty ? fallback.overview : overview,
+      tagline: tagline.trim().isEmpty ? fallback.tagline : tagline,
       posterPath: posterPath ?? fallback.posterPath,
       releaseDate: releaseDate ?? fallback.releaseDate,
       runtime: runtime ?? fallback.runtime,
@@ -78,6 +84,7 @@ class TmdbMoviePayload {
       title: title,
       originalTitle: originalTitle,
       overview: overview,
+      tagline: tagline,
       posterPath: posterPath,
       releaseDate: releaseDate,
       runtime: runtime,

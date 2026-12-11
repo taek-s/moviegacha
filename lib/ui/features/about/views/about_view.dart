@@ -51,6 +51,21 @@ class AboutView extends ConsumerWidget {
               style: muted,
             ),
             const SizedBox(height: 24),
+            Text('번역', style: theme.textTheme.titleMedium),
+            SwitchListTile(
+              key: const Key('auto_translate_switch'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('영어 글 자동 번역'),
+              subtitle: const Text('한국어 줄거리가 없을 때의 영어 줄거리, 한줄 문구, 영어 리뷰를 한국어로 번역합니다.'),
+              value: ref.watch(autoTranslateProvider).asData?.value ?? true,
+              onChanged: (bool value) => ref.read(autoTranslateProvider.notifier).set(value),
+            ),
+            Text(
+              '번역할 글은 무비가챠 프록시(Cloudflare Workers AI)로 보내 기계 번역하며, 결과에는 "자동 번역" 표시가 붙습니다. '
+              '글마다 "원문 보기"로 원문을 볼 수 있습니다. 기계 번역이라 어색하거나 틀릴 수 있고, 하루 무료 한도를 넘으면 원문이 보입니다.',
+              style: muted,
+            ),
+            const SizedBox(height: 24),
             Text('평론 한줄', style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             Text(

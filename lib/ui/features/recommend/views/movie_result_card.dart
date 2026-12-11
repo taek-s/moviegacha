@@ -1,12 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/grading/movie_grade.dart';
 import '../../../../domain/models/archive_entry.dart';
+import '../../../../domain/links/korean_rating_links.dart';
 import '../../../../domain/models/movie_detail.dart';
 import '../../../../domain/use_cases/archive_query.dart';
 import '../../../../domain/watch/watch_link_resolver.dart';
 import '../../../core/catalog/filter_options.dart';
+import '../../../app_providers.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/translatable_text.dart';
 import '../../../core/watch/external_watch_opener.dart';
 import '../../../core/widgets/grade_badge.dart';
 import '../../../core/widgets/justwatch_attribution.dart';
@@ -158,7 +162,22 @@ class MovieResultCard extends StatelessWidget {
                       const SizedBox(height: 8),
                       _Line(label: '출연', value: _castLine(movie.cast)),
                       const SizedBox(height: 16),
-                      Text(movie.overview, style: theme.textTheme.bodyLarge),
+                      if (movie.tagline.isNotEmpty) ...<Widget>[
+                        TranslatableText(
+                          text: movie.tagline,
+                          section: 'tagline',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontStyle: FontStyle.italic,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      TranslatableText(
+                        text: movie.overview,
+                        section: 'overview',
+                        style: theme.textTheme.bodyLarge,
+                      ),
                       const SizedBox(height: 20),
                       const _SectionTitle('평점'),
                       const SizedBox(height: 8),
@@ -209,10 +228,18 @@ class MovieResultCard extends StatelessWidget {
                           ),
                         )
                       else
-                        for (final review in movie.reviews) ...<Widget>[
-                          _ReviewTile(review: review),
-                          const SizedBox(height: 8),
-                        ],
+                        _ReviewList(key: ValueKey<int>(movie.id), reviews: movie.reviews),
+                      const SizedBox(height: 12),
+                      const _SectionTitle('국내 평점·평론'),
+                      const SizedBox(height: 4),
+                      Text(
+                        '점수를 앱으로 가져오지 않고, 각 사이트의 검색 결과를 엽니다.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _KoreanRatingSection(movie: movie),
                       const SizedBox(height: 12),
                       const _SectionTitle('어디서 볼까'),
                       const SizedBox(height: 8),
@@ -441,10 +468,82 @@ class _QuoteTile extends StatelessWidget {
   }
 }
 
+/// 처음에는 리뷰 2개만 보여 줍니다. 번역은 리뷰 타일이 만들어질 때 시작하므로,
+/// 펼치기 전의 리뷰는 번역하지 않습니다.
+class _ReviewList extends StatefulWidget {
+  const _ReviewList({super.key, required this.reviews});
+
+  final List<UserReview> reviews;
+
+  @override
+  State<_ReviewList> createState() => _ReviewListState();
+}
+
+class _ReviewListState extends State<_ReviewList> {
+  static const int _initialCount = 2;
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reviews = widget.reviews;
+    final visible = _expanded ? reviews : reviews.take(_initialCount).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (var i = 0; i < visible.length; i++) ...<Widget>[
+          _ReviewTile(review: visible[i], index: i),
+          const SizedBox(height: 8),
+        ],
+        if (!_expanded && reviews.length > _initialCount)
+          TextButton(
+            key: const Key('reviews_expand'),
+            onPressed: () => setState(() => _expanded = true),
+            child: Text('리뷰 ${reviews.length - _initialCount}개 더 보기'),
+          ),
+      ],
+    );
+  }
+}
+
+class _KoreanRatingSection extends ConsumerWidget {
+  const _KoreanRatingSection({required this.movie});
+
+  final MovieDetail movie;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final links = KoreanRatingLinks.build(
+      title: movie.title,
+      originalTitle: movie.originalTitle,
+      year: movie.year,
+    );
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: <Widget>[
+        for (final link in links)
+          OutlinedButton.icon(
+            key: Key('kr_link_${link.id}'),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final opened = await ref.read(externalUrlLauncherProvider)(link.uri);
+              if (!opened) {
+                messenger.showSnackBar(const SnackBar(content: Text('링크를 열지 못했습니다.')));
+              }
+            },
+            icon: const Icon(Icons.open_in_new, size: 16),
+            label: Text(link.label),
+          ),
+      ],
+    );
+  }
+}
+
 class _ReviewTile extends StatelessWidget {
-  const _ReviewTile({required this.review});
+  const _ReviewTile({required this.review, required this.index});
 
   final UserReview review;
+  final int index;
 
   @override
   Widget build(BuildContext context) {
@@ -468,7 +567,7 @@ class _ReviewTile extends StatelessWidget {
               style: theme.textTheme.titleSmall,
             ),
             const SizedBox(height: 6),
-            Text(content),
+            TranslatableText(text: content, section: 'review_$index'),
           ],
         ),
       ),

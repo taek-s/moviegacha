@@ -66,6 +66,7 @@ class MovieDetail {
     this.originalLanguageCode,
     this.justWatchLink,
     this.omdbQuotaExceeded = false,
+    this.tagline = '',
   });
 
   final int id;
@@ -78,6 +79,9 @@ class MovieDetail {
   final List<String> directors;
   final List<CastMember> cast;
   final String overview;
+
+  /// 한 줄 홍보 문구. 없으면 빈 문자열. 한국어가 없으면 영어일 수 있습니다.
+  final String tagline;
   final List<RatingScore> ratings;
   final List<UserReview> reviews;
   final List<CriticQuote> criticQuotes;
@@ -107,6 +111,7 @@ class MovieDetail {
       directors: directors,
       cast: cast,
       overview: overview,
+      tagline: tagline,
       ratings: ratings ?? this.ratings,
       reviews: reviews ?? this.reviews,
       criticQuotes: criticQuotes ?? this.criticQuotes,

@@ -11,13 +11,18 @@ import '../data/services/hive_archive_repository.dart';
 import '../data/services/omdb_ratings_cache.dart';
 import '../data/services/omdb_service.dart';
 import '../data/services/preferences_filter_store.dart';
+import '../data/services/preferences_settings_store.dart';
+import '../data/services/proxy_translation_service.dart';
 import '../data/services/tmdb_service.dart';
 import '../domain/models/archive_entry.dart';
 import '../domain/models/genre.dart';
+import 'core/watch/external_url_opener.dart';
 import '../domain/models/movie_filters.dart';
 import '../domain/models/watch_provider.dart';
 import '../domain/repositories/archive_repository.dart';
 import '../domain/repositories/filter_repository.dart';
+import '../domain/repositories/settings_repository.dart';
+import '../domain/translation/translation_service.dart';
 import '../domain/repositories/movie_repository.dart';
 import '../domain/services/critic_quote_provider.dart';
 import '../domain/use_cases/recommend_movie.dart';
@@ -112,6 +117,44 @@ final archiveEntryProvider = Provider.family<ArchiveEntry?, int>((Ref ref, int m
   }
   return null;
 });
+
+/// 영어 글 번역. 같은 글은 한 번만 요청합니다. 데모 모드에서는 쓸 수 없습니다.
+final Provider<TranslationService> translationServiceProvider = Provider<TranslationService>((
+  Ref ref,
+) {
+  final config = ref.watch(appConfigProvider);
+  if (config.demoMode) {
+    return const DisabledTranslationService();
+  }
+  return CachedTranslationService(
+    ProxyTranslationService(
+      http: ref.watch(jsonHttpProvider),
+      endpoint: ProxyEndpoint(config.apiBaseUrl),
+    ),
+  );
+});
+
+final Provider<SettingsRepository> settingsRepositoryProvider = Provider<SettingsRepository>(
+  (Ref ref) => PreferencesSettingsRepository(),
+);
+
+/// 자동 번역 설정(기본 켜짐). 기기에 저장합니다.
+class AutoTranslateNotifier extends AsyncNotifier<bool> {
+  @override
+  Future<bool> build() => ref.read(settingsRepositoryProvider).loadAutoTranslate();
+
+  Future<void> set(bool value) async {
+    state = AsyncData<bool>(value);
+    await ref.read(settingsRepositoryProvider).saveAutoTranslate(value);
+  }
+}
+
+final AsyncNotifierProvider<AutoTranslateNotifier, bool> autoTranslateProvider =
+    AsyncNotifierProvider<AutoTranslateNotifier, bool>(AutoTranslateNotifier.new);
+
+/// 외부 앱 또는 브라우저로 주소를 엽니다. 테스트에서 바꿔 끼웁니다.
+final Provider<Future<bool> Function(Uri)> externalUrlLauncherProvider =
+    Provider<Future<bool> Function(Uri)>((Ref ref) => openExternalUrl);
 
 final personSearchProvider =
     NotifierProvider.family<PersonSearchViewModel, PersonSearchState, PersonRole>(

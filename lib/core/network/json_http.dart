@@ -29,6 +29,43 @@ class JsonHttp {
     return result.json!;
   }
 
+  /// JSON 본문을 POST합니다. 상태 코드와 JSON 본문(있으면)을 그대로 돌려줍니다.
+  Future<JsonHttpResponse> postJson(
+    Uri uri,
+    Map<String, Object?> body, {
+    Map<String, String>? headers,
+    Duration timeout = const Duration(seconds: 40),
+  }) async {
+    try {
+      final response = await _client
+          .post(
+            uri,
+            headers: <String, String>{
+              ...?headers,
+              'Content-Type': 'application/json; charset=utf-8',
+            },
+            body: jsonEncode(body),
+          )
+          .timeout(timeout);
+      Map<String, dynamic>? decoded;
+      try {
+        final value = jsonDecode(utf8.decode(response.bodyBytes));
+        if (value is Map<String, dynamic>) {
+          decoded = value;
+        }
+      } on FormatException {
+        decoded = null;
+      }
+      return JsonHttpResponse(statusCode: response.statusCode, json: decoded);
+    } on TimeoutException {
+      throw const NetworkException();
+    } on http.ClientException {
+      throw const NetworkException();
+    } on IOException {
+      throw const NetworkException();
+    }
+  }
+
   /// 본문이 JSON이면 오류 상태 코드도 그대로 돌려줍니다. OMDb 한도 응답을 구분할 때 씁니다.
   Future<JsonHttpResponse> getWithStatus(
     Uri uri, {

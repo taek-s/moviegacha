@@ -66,6 +66,7 @@ void main() {
           'title': 'Parasite',
           'original_title': '기생충',
           'overview': 'A family scheme.',
+          'tagline': 'Act like you own the place.',
         });
       }
       if (request.url.path == '/tmdb/3/movie/101/reviews') {
@@ -110,6 +111,7 @@ void main() {
 
     expect(detail.title, '기생충');
     expect(detail.overview, 'A family scheme.');
+    expect(detail.tagline, 'Act like you own the place.');
     expect(detail.directors, <String>['봉준호']);
     expect(detail.flatrate.single.providerName, 'TVING');
     expect(detail.justWatchLink, contains('justwatch.com'));

@@ -125,6 +125,7 @@ class TmdbMovieRepository implements MovieRepository {
       directors: payload.directors,
       cast: payload.cast,
       overview: overview,
+      tagline: payload.tagline.trim(),
       ratings: ratings,
       reviews: payload.reviews,
       criticQuotes: quotes,
