@@ -62,7 +62,36 @@ class FilterViewModel extends AsyncNotifier<MovieFilters> {
     );
   }
 
-  Future<void> reset() => _persist(MovieFilters.empty);
+  Future<void> toggleProvider(int id) {
+    final current = _current;
+    final next = current.providerIds.contains(id)
+        ? current.providerIds.where((int providerId) => providerId != id).toList()
+        : <int>[...current.providerIds, id];
+    return _persist(current.copyWith(providerIds: next));
+  }
+
+  Future<void> clearProviders() => _persist(_current.copyWith(providerIds: const <int>[]));
+
+  /// null은 그쪽 제한 없음.
+  Future<void> setRuntime({int? min, int? max}) {
+    return _persist(
+      _current.copyWith(
+        runtimeMin: min,
+        runtimeMax: max,
+        clearRuntimeMin: min == null,
+        clearRuntimeMax: max == null,
+      ),
+    );
+  }
+
+  Future<void> setExcludeWatched(bool value) {
+    return _persist(_current.copyWith(excludeWatched: value));
+  }
+
+  /// 초기화해도 "본 영화 제외" 설정은 유지합니다.
+  Future<void> reset() {
+    return _persist(MovieFilters(excludeWatched: _current.excludeWatched));
+  }
 
   MovieFilters get _current => state.asData?.value ?? MovieFilters.empty;
 

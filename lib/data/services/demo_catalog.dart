@@ -1,4 +1,5 @@
 import '../../domain/models/movie_detail.dart';
+import '../../domain/models/watch_provider.dart';
 
 class PersonCredit {
   const PersonCredit(this.id, this.name, [this.character]);
@@ -692,3 +693,12 @@ DemoMovie _movie({
     year: year,
   );
 }
+
+/// 데모 모드의 OTT 목록. ID는 TMDB KR 실제 값입니다.
+const List<StreamingProvider> demoStreamingProviders = <StreamingProvider>[
+  StreamingProvider(id: 8, name: 'Netflix', displayPriority: 0),
+  StreamingProvider(id: 337, name: 'Disney Plus', displayPriority: 4),
+  StreamingProvider(id: 356, name: 'wavve', displayPriority: 6),
+  StreamingProvider(id: 97, name: 'Watcha', displayPriority: 7),
+  StreamingProvider(id: 1883, name: 'TVING', displayPriority: 29),
+];

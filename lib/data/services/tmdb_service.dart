@@ -4,6 +4,7 @@ import '../../domain/models/discover_page.dart';
 import '../../domain/models/genre.dart';
 import '../../domain/models/movie_detail.dart';
 import '../../domain/models/person.dart';
+import '../../domain/models/watch_provider.dart';
 import '../models/tmdb_movie_payload.dart';
 import '../models/tmdb_parser.dart';
 
@@ -71,6 +72,17 @@ class TmdbService {
       headers: _headers,
     );
     return parsePeople(json);
+  }
+
+  Future<List<StreamingProvider>> watchProviders() async {
+    final json = await _http.get(
+      _uri('/3/watch/providers/movie', <String, String>{
+        'watch_region': 'KR',
+        'language': 'ko-KR',
+      }),
+      headers: _headers,
+    );
+    return parseWatchProviderList(json, region: 'KR');
   }
 
   Uri _uri(String path, Map<String, String> query) {

@@ -7,7 +7,8 @@ import '../repositories/movie_repository.dart';
 import 'discover_query_builder.dart';
 import 'random_movie_selector.dart';
 
-/// 필터에 맞는 영화 한 편을 고릅니다. 이미 본 id는 건너뜁니다.
+/// 필터에 맞는 영화 한 편을 고릅니다. 이번 세션에 나온 id([seenIds])와 아카이브 등
+/// 따로 뺄 id([excludedIds])는 건너뜁니다. 목록 소진 판단에는 [seenIds]만 씁니다.
 ///
 /// 한 번의 뽑기에서 최대 [maxPageSamples] 페이지만 살펴봅니다.
 /// 페이지를 다 확인했거나 결과 수만큼 이미 봤으면 [RecommendExhausted],
@@ -28,6 +29,7 @@ class RecommendMovie {
   Future<RecommendResult> execute({
     required MovieFilters filters,
     required Set<int> seenIds,
+    Set<int> excludedIds = const <int>{},
   }) async {
     final query = _queryBuilder.build(filters);
     final first = await _repository.discover(query: query, page: 1);
@@ -47,7 +49,10 @@ class RecommendMovie {
       tried.add(page);
       final data = page == 1 ? first : await _repository.discover(query: query, page: page);
       final unseen = data.results
-          .where((MovieSummary movie) => !movie.adult && !seenIds.contains(movie.id))
+          .where(
+            (MovieSummary movie) =>
+                !movie.adult && !seenIds.contains(movie.id) && !excludedIds.contains(movie.id),
+          )
           .toList();
       final pick = _selector.chooseItem(unseen);
       if (pick != null) {

@@ -4,6 +4,7 @@ import '../../domain/models/genre.dart';
 import '../../domain/models/movie_detail.dart';
 import '../../domain/models/movie_filters.dart';
 import '../../domain/models/person.dart';
+import '../../domain/models/watch_provider.dart';
 import '../../domain/repositories/movie_repository.dart';
 import '../../domain/services/critic_quote_provider.dart';
 import '../services/demo_catalog.dart';
@@ -67,6 +68,9 @@ class MockMovieRepository implements MovieRepository {
       results: matched.sublist(start, end).map(_summary).toList(),
     );
   }
+
+  @override
+  Future<List<StreamingProvider>> watchProviders() async => demoStreamingProviders;
 
   @override
   Future<MovieDetail> movieDetail(int id) async {
@@ -173,6 +177,21 @@ class MockMovieRepository implements MovieRepository {
     if (minVotes != null && movie.voteCount < minVotes) {
       return false;
     }
+    if (filters.providerIds.isNotEmpty &&
+        !movie.detail.flatrate.any(
+          (WatchOffer offer) => filters.providerIds.contains(offer.providerId),
+        )) {
+      return false;
+    }
+    final runtime = movie.detail.runtimeMinutes;
+    final runtimeMin = filters.runtimeMin;
+    if (runtimeMin != null && (runtime == null || runtime < runtimeMin)) {
+      return false;
+    }
+    final runtimeMax = filters.runtimeMax;
+    if (runtimeMax != null && (runtime == null || runtime > runtimeMax)) {
+      return false;
+    }
     return true;
   }
 
@@ -188,6 +207,13 @@ class MockMovieRepository implements MovieRepository {
     final to = query['primary_release_date.lte'];
     final rating = query['vote_average.gte'];
     final votes = query['vote_count.gte'];
+    final providers = (query['with_watch_providers'] ?? '')
+        .split(RegExp(r'[|,]'))
+        .where((String part) => part.isNotEmpty)
+        .map(int.parse)
+        .toList();
+    final runtimeMin = query['with_runtime.gte'];
+    final runtimeMax = query['with_runtime.lte'];
     return MovieFilters(
       genreIds: genres,
       originCountry: query['with_origin_country'],
@@ -198,6 +224,9 @@ class MockMovieRepository implements MovieRepository {
       yearTo: to == null ? null : int.parse(to.substring(0, 4)),
       minRating: rating == null ? null : double.parse(rating),
       minVoteCount: votes == null ? null : int.parse(votes),
+      providerIds: providers,
+      runtimeMin: runtimeMin == null ? null : int.parse(runtimeMin),
+      runtimeMax: runtimeMax == null ? null : int.parse(runtimeMax),
     ).normalized();
   }
 }

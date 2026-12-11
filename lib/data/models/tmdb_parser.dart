@@ -3,6 +3,7 @@ import '../../domain/models/discover_page.dart';
 import '../../domain/models/genre.dart';
 import '../../domain/models/movie_detail.dart';
 import '../../domain/models/person.dart';
+import '../../domain/models/watch_provider.dart';
 import 'json_readers.dart';
 import 'tmdb_movie_payload.dart';
 
@@ -293,4 +294,33 @@ List<int> _intList(Object? value) {
     }
   }
   return result;
+}
+
+/// `/3/watch/providers/movie` 응답. [region]의 display_priority로 정렬합니다.
+List<StreamingProvider> parseWatchProviderList(
+  Map<String, dynamic> json, {
+  required String region,
+}) {
+  ensureTmdbOk(json);
+  final providers = <StreamingProvider>[];
+  for (final item in readMaps(json['results'])) {
+    final id = readInt(item['provider_id']);
+    final name = readString(item['provider_name']);
+    if (id == null || name.isEmpty) {
+      continue;
+    }
+    final priorities = readMap(item['display_priorities']);
+    providers.add(
+      StreamingProvider(
+        id: id,
+        name: name,
+        logoUrl: tmdbImageUrl(_nullable(item['logo_path']), size: 'w92'),
+        displayPriority: readInt(priorities?[region]) ?? readInt(item['display_priority']) ?? 9999,
+      ),
+    );
+  }
+  providers.sort(
+    (StreamingProvider a, StreamingProvider b) => a.displayPriority.compareTo(b.displayPriority),
+  );
+  return providers;
 }

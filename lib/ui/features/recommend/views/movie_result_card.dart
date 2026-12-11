@@ -1,16 +1,28 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../domain/grading/movie_grade.dart';
+import '../../../../domain/models/archive_entry.dart';
 import '../../../../domain/models/movie_detail.dart';
+import '../../../../domain/use_cases/archive_query.dart';
 import '../../../../domain/watch/watch_link_resolver.dart';
 import '../../../core/catalog/filter_options.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/watch/external_watch_opener.dart';
+import '../../../core/widgets/grade_badge.dart';
 import '../../../core/widgets/justwatch_attribution.dart';
+import '../../archive/views/star_rating_picker.dart';
+import 'grade_reveal.dart';
 
 class MovieResultCard extends StatelessWidget {
-  const MovieResultCard({super.key, required this.movie});
+  const MovieResultCard({super.key, required this.movie, this.archived, this.onMarkWatched});
 
   final MovieDetail movie;
+
+  /// 아카이브에 이미 있으면 내 별점을 보여 줍니다.
+  final ArchiveEntry? archived;
+
+  /// "이미 본 영화" 또는 "내 별점 수정"
+  final VoidCallback? onMarkWatched;
 
   @override
   Widget build(BuildContext context) {
@@ -25,179 +37,234 @@ class MovieResultCard extends StatelessWidget {
     ].where((String value) => value.isNotEmpty).toList();
 
     final opener = externalWatchOpener();
+    final grade = computeMovieGrade(movie.ratings);
+    final mine = archived;
+    final borderColor = grade == null || grade.tier == GradeTier.n
+        ? AppTheme.emerald
+        : gradeColor(grade.tier);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
       children: <Widget>[
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-          decoration: BoxDecoration(
-            color: AppTheme.cardColor(context),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AppTheme.emerald, width: 1.5),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              _Poster(url: movie.posterUrl, title: movie.title),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        GradeReveal(
+          tier: grade?.tier,
+          revealId: movie.id,
+          borderRadius: 24,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOut,
+            decoration: BoxDecoration(
+              color: AppTheme.cardColor(context),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: borderColor,
+                width: grade?.tier == GradeTier.ssr ? 2.5 : 1.5,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Stack(
                   children: <Widget>[
-                    Text(
-                      movie.title,
-                      key: const Key('movie_title'),
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                    _Poster(url: movie.posterUrl, title: movie.title),
+                    if (grade != null)
+                      Positioned(
+                        left: 12,
+                        top: 12,
+                        child: GradeBadge(key: const Key('grade_badge'), grade: grade),
                       ),
-                    ),
-                    if (movie.originalTitle.isNotEmpty &&
-                        movie.originalTitle != movie.title) ...<Widget>[
-                      const SizedBox(height: 4),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
                       Text(
-                        movie.originalTitle,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        movie.title,
+                        key: const Key('movie_title'),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                    ],
-                    const SizedBox(height: 8),
-                    Text(meta.join(' · '), style: theme.textTheme.bodyMedium),
-                    if (place.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 4),
-                      Text(
-                        place.join(' / '),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    if (movie.genres.isNotEmpty) ...<Widget>[
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: <Widget>[
-                          for (final genre in movie.genres) Chip(label: Text(genre)),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    _Line(
-                      label: '감독',
-                      value: movie.directors.isEmpty ? '정보 없음' : movie.directors.join(', '),
-                    ),
-                    const SizedBox(height: 8),
-                    _Line(label: '출연', value: _castLine(movie.cast)),
-                    const SizedBox(height: 16),
-                    Text(movie.overview, style: theme.textTheme.bodyLarge),
-                    const SizedBox(height: 20),
-                    const _SectionTitle('평점'),
-                    const SizedBox(height: 8),
-                    if (movie.ratings.isEmpty)
-                      const Text('평점 정보가 없습니다.')
-                    else
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: <Widget>[
-                          for (final rating in movie.ratings)
-                            _ScoreChip(source: rating.source, value: rating.value),
-                        ],
-                      ),
-                    if (movie.omdbQuotaExceeded)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          'OMDb 일일 한도에 도달했습니다. 저장된 점수가 없으면 TMDB 평점만 보여 줍니다.',
-                          style: theme.textTheme.bodySmall?.copyWith(
+                      if (movie.originalTitle.isNotEmpty &&
+                          movie.originalTitle != movie.title) ...<Widget>[
+                        const SizedBox(height: 4),
+                        Text(
+                          movie.originalTitle,
+                          style: theme.textTheme.titleMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                      ),
-                    const SizedBox(height: 20),
-                    const _SectionTitle('평론 한줄'),
-                    const SizedBox(height: 8),
-                    if (movie.criticQuotes.isEmpty)
-                      Text(
-                        '표시할 한줄평이 없습니다.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      )
-                    else
-                      for (final quote in movie.criticQuotes) ...<Widget>[
-                        _QuoteTile(quote: quote),
-                        const SizedBox(height: 8),
                       ],
-                    const SizedBox(height: 12),
-                    const _SectionTitle('사용자 리뷰'),
-                    const SizedBox(height: 8),
-                    if (movie.reviews.isEmpty)
-                      Text(
-                        '등록된 리뷰가 없습니다.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      )
-                    else
-                      for (final review in movie.reviews) ...<Widget>[
-                        _ReviewTile(review: review),
+                      const SizedBox(height: 8),
+                      Text(meta.join(' · '), style: theme.textTheme.bodyMedium),
+                      if (mine != null) ...<Widget>[
                         const SizedBox(height: 8),
+                        Row(
+                          key: const Key('my_stars'),
+                          children: <Widget>[
+                            Text('내 별점', style: theme.textTheme.labelLarge),
+                            const SizedBox(width: 8),
+                            StarRow(value: mine.stars, size: 20),
+                            const SizedBox(width: 6),
+                            Text(formatStars(mine.stars), style: theme.textTheme.labelLarge),
+                          ],
+                        ),
+                        if (mine.memo.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text('“${mine.memo}”', style: theme.textTheme.bodyMedium),
+                          ),
                       ],
-                    const SizedBox(height: 12),
-                    const _SectionTitle('어디서 볼까'),
-                    const SizedBox(height: 8),
-                    _WatchGroup(
-                      title: '스트리밍',
-                      offers: movie.flatrate,
-                      movieTitle: movie.title,
-                      tmdbWatchLink: movie.justWatchLink,
-                      opener: opener,
-                    ),
-                    _WatchGroup(
-                      title: '대여',
-                      offers: movie.rent,
-                      movieTitle: movie.title,
-                      tmdbWatchLink: movie.justWatchLink,
-                      opener: opener,
-                    ),
-                    _WatchGroup(
-                      title: '구매',
-                      offers: movie.buy,
-                      movieTitle: movie.title,
-                      tmdbWatchLink: movie.justWatchLink,
-                      opener: opener,
-                    ),
-                    if (movie.flatrate.isEmpty && movie.rent.isEmpty && movie.buy.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Text(
-                          '한국에서 제공 중인 정보를 찾지 못했습니다.',
+                      if (onMarkWatched != null) ...<Widget>[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: OutlinedButton.icon(
+                            key: const Key('mark_watched_button'),
+                            onPressed: onMarkWatched,
+                            icon: Icon(
+                              mine == null ? Icons.check_circle_outline : Icons.star_rate_rounded,
+                            ),
+                            label: Text(mine == null ? '이미 본 영화' : '내 별점 수정'),
+                          ),
+                        ),
+                      ],
+                      if (place.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 4),
+                        Text(
+                          place.join(' / '),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
-                      ),
-                    if (movie.justWatchLink != null)
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          key: const Key('tmdb_watch_link'),
-                          onPressed: () => _openTmdb(context, opener, movie.justWatchLink),
-                          child: const Text('TMDB/JustWatch에서 보기'),
+                      ],
+                      if (movie.genres.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: <Widget>[
+                            for (final genre in movie.genres) Chip(label: Text(genre)),
+                          ],
                         ),
+                      ],
+                      const SizedBox(height: 16),
+                      _Line(
+                        label: '감독',
+                        value: movie.directors.isEmpty ? '정보 없음' : movie.directors.join(', '),
                       ),
-                    JustWatchAttribution(
-                      key: const Key('justwatch_attribution'),
-                      link: movie.justWatchLink,
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      _Line(label: '출연', value: _castLine(movie.cast)),
+                      const SizedBox(height: 16),
+                      Text(movie.overview, style: theme.textTheme.bodyLarge),
+                      const SizedBox(height: 20),
+                      const _SectionTitle('평점'),
+                      const SizedBox(height: 8),
+                      if (movie.ratings.isEmpty)
+                        const Text('평점 정보가 없습니다.')
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: <Widget>[
+                            for (final rating in movie.ratings)
+                              _ScoreChip(source: rating.source, value: rating.value),
+                          ],
+                        ),
+                      if (movie.omdbQuotaExceeded)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            'OMDb 일일 한도에 도달했습니다. 저장된 점수가 없으면 TMDB 평점만 보여 줍니다.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      const SizedBox(height: 20),
+                      const _SectionTitle('평론 한줄'),
+                      const SizedBox(height: 8),
+                      if (movie.criticQuotes.isEmpty)
+                        Text(
+                          '표시할 한줄평이 없습니다.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        )
+                      else
+                        for (final quote in movie.criticQuotes) ...<Widget>[
+                          _QuoteTile(quote: quote),
+                          const SizedBox(height: 8),
+                        ],
+                      const SizedBox(height: 12),
+                      const _SectionTitle('사용자 리뷰'),
+                      const SizedBox(height: 8),
+                      if (movie.reviews.isEmpty)
+                        Text(
+                          '등록된 리뷰가 없습니다.',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        )
+                      else
+                        for (final review in movie.reviews) ...<Widget>[
+                          _ReviewTile(review: review),
+                          const SizedBox(height: 8),
+                        ],
+                      const SizedBox(height: 12),
+                      const _SectionTitle('어디서 볼까'),
+                      const SizedBox(height: 8),
+                      _WatchGroup(
+                        title: '스트리밍',
+                        offers: movie.flatrate,
+                        movieTitle: movie.title,
+                        tmdbWatchLink: movie.justWatchLink,
+                        opener: opener,
+                      ),
+                      _WatchGroup(
+                        title: '대여',
+                        offers: movie.rent,
+                        movieTitle: movie.title,
+                        tmdbWatchLink: movie.justWatchLink,
+                        opener: opener,
+                      ),
+                      _WatchGroup(
+                        title: '구매',
+                        offers: movie.buy,
+                        movieTitle: movie.title,
+                        tmdbWatchLink: movie.justWatchLink,
+                        opener: opener,
+                      ),
+                      if (movie.flatrate.isEmpty && movie.rent.isEmpty && movie.buy.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            '한국에서 제공 중인 정보를 찾지 못했습니다.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      if (movie.justWatchLink != null)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: TextButton(
+                            key: const Key('tmdb_watch_link'),
+                            onPressed: () => _openTmdb(context, opener, movie.justWatchLink),
+                            child: const Text('TMDB/JustWatch에서 보기'),
+                          ),
+                        ),
+                      JustWatchAttribution(
+                        key: const Key('justwatch_attribution'),
+                        link: movie.justWatchLink,
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],

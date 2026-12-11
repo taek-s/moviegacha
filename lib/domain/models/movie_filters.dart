@@ -11,7 +11,14 @@ class MovieFilters {
     this.yearTo,
     this.minRating,
     this.minVoteCount,
+    this.providerIds = const <int>[],
+    this.runtimeMin,
+    this.runtimeMax,
+    this.excludeWatched = true,
   });
+
+  /// 러닝타임 슬라이더 범위(분). 최소가 0이거나 최대가 [runtimeSliderMax]면 그쪽은 제한하지 않습니다.
+  static const int runtimeSliderMax = 240;
 
   static const MovieFilters empty = MovieFilters();
 
@@ -27,6 +34,16 @@ class MovieFilters {
   final double? minRating;
   final int? minVoteCount;
 
+  /// 구독 중인 OTT의 TMDB provider_id. 하나라도 있으면 그 서비스에서 정액제로 볼 수 있는 영화만 뽑습니다.
+  final List<int> providerIds;
+
+  /// 최소, 최대 러닝타임(분). null이면 제한 없음.
+  final int? runtimeMin;
+  final int? runtimeMax;
+
+  /// 아카이브(이미 본 영화)에 있는 영화는 뽑지 않습니다. 기본값은 켜짐.
+  final bool excludeWatched;
+
   MovieFilters normalized() {
     final genres = genreIds.toSet().toList()..sort();
     var from = yearFrom;
@@ -38,6 +55,16 @@ class MovieFilters {
     }
     final rating = minRating;
     final votes = minVoteCount;
+    final providers = providerIds.where((int id) => id > 0).toSet().toList()..sort();
+    int? runMin = runtimeMin != null && runtimeMin! > 0 ? runtimeMin : null;
+    int? runMax = runtimeMax != null && runtimeMax! > 0 && runtimeMax! < runtimeSliderMax
+        ? runtimeMax
+        : null;
+    if (runMin != null && runMax != null && runMin > runMax) {
+      final swap = runMin;
+      runMin = runMax;
+      runMax = swap;
+    }
     return MovieFilters(
       genreIds: genres,
       originCountry: _blankToNull(originCountry),
@@ -48,6 +75,10 @@ class MovieFilters {
       yearTo: to,
       minRating: rating != null && rating > 0 ? rating : null,
       minVoteCount: votes != null && votes > 0 ? votes : null,
+      providerIds: providers,
+      runtimeMin: runMin,
+      runtimeMax: runMax,
+      excludeWatched: excludeWatched,
     );
   }
 
@@ -61,6 +92,12 @@ class MovieFilters {
     int? yearTo,
     double? minRating,
     int? minVoteCount,
+    List<int>? providerIds,
+    int? runtimeMin,
+    int? runtimeMax,
+    bool? excludeWatched,
+    bool clearRuntimeMin = false,
+    bool clearRuntimeMax = false,
     bool clearOriginCountry = false,
     bool clearOriginalLanguage = false,
     bool clearDirector = false,
@@ -80,6 +117,10 @@ class MovieFilters {
       yearTo: clearYearTo ? null : (yearTo ?? this.yearTo),
       minRating: clearMinRating ? null : (minRating ?? this.minRating),
       minVoteCount: clearMinVoteCount ? null : (minVoteCount ?? this.minVoteCount),
+      providerIds: providerIds ?? this.providerIds,
+      runtimeMin: clearRuntimeMin ? null : (runtimeMin ?? this.runtimeMin),
+      runtimeMax: clearRuntimeMax ? null : (runtimeMax ?? this.runtimeMax),
+      excludeWatched: excludeWatched ?? this.excludeWatched,
     );
   }
 
@@ -94,6 +135,10 @@ class MovieFilters {
       'yearTo': yearTo,
       'minRating': minRating,
       'minVoteCount': minVoteCount,
+      'providerIds': providerIds,
+      'runtimeMin': runtimeMin,
+      'runtimeMax': runtimeMax,
+      'excludeWatched': excludeWatched,
     };
   }
 
@@ -108,6 +153,10 @@ class MovieFilters {
       yearTo: _intOrNull(json['yearTo']),
       minRating: _doubleOrNull(json['minRating']),
       minVoteCount: _intOrNull(json['minVoteCount']),
+      providerIds: _intList(json['providerIds']),
+      runtimeMin: _intOrNull(json['runtimeMin']),
+      runtimeMax: _intOrNull(json['runtimeMax']),
+      excludeWatched: json['excludeWatched'] is bool ? json['excludeWatched'] as bool : true,
     ).normalized();
   }
 
@@ -121,7 +170,10 @@ class MovieFilters {
         value.yearFrom != null ||
         value.yearTo != null ||
         value.minRating != null ||
-        value.minVoteCount != null;
+        value.minVoteCount != null ||
+        value.providerIds.isNotEmpty ||
+        value.runtimeMin != null ||
+        value.runtimeMax != null;
   }
 
   @override
@@ -137,13 +189,12 @@ class MovieFilters {
         yearTo != other.yearTo ||
         minRating != other.minRating ||
         minVoteCount != other.minVoteCount ||
-        genreIds.length != other.genreIds.length) {
+        runtimeMin != other.runtimeMin ||
+        runtimeMax != other.runtimeMax ||
+        excludeWatched != other.excludeWatched ||
+        !_sameInts(genreIds, other.genreIds) ||
+        !_sameInts(providerIds, other.providerIds)) {
       return false;
-    }
-    for (var i = 0; i < genreIds.length; i++) {
-      if (genreIds[i] != other.genreIds[i]) {
-        return false;
-      }
     }
     return true;
   }
@@ -159,7 +210,23 @@ class MovieFilters {
     yearTo,
     minRating,
     minVoteCount,
+    Object.hashAll(providerIds),
+    runtimeMin,
+    runtimeMax,
+    excludeWatched,
   );
+}
+
+bool _sameInts(List<int> a, List<int> b) {
+  if (a.length != b.length) {
+    return false;
+  }
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 String? _blankToNull(String? value) {

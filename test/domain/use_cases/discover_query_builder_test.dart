@@ -75,4 +75,40 @@ void main() {
     final query = builder.build(const MovieFilters(minRating: 7));
     expect(query['vote_average.gte'], '7');
   });
+
+  test('no OTT selected keeps today\'s query without watch params', () {
+    final query = builder.build(MovieFilters.empty);
+    expect(query.containsKey('watch_region'), isFalse);
+    expect(query.containsKey('with_watch_providers'), isFalse);
+    expect(query.containsKey('with_watch_monetization_types'), isFalse);
+    expect(query.containsKey('with_runtime.gte'), isFalse);
+    expect(query.containsKey('with_runtime.lte'), isFalse);
+  });
+
+  test('selected OTTs become KR flatrate OR providers', () {
+    final query = builder.build(const MovieFilters(providerIds: <int>[1883, 8, 8, 337]));
+    expect(query['watch_region'], 'KR');
+    expect(query['with_watch_providers'], '8|337|1883');
+    expect(query['with_watch_monetization_types'], 'flatrate');
+  });
+
+  test('runtime range maps to with_runtime and open ends are dropped', () {
+    final both = builder.build(const MovieFilters(runtimeMin: 60, runtimeMax: 120));
+    expect(both['with_runtime.gte'], '60');
+    expect(both['with_runtime.lte'], '120');
+
+    final swapped = builder.build(const MovieFilters(runtimeMin: 150, runtimeMax: 90));
+    expect(swapped['with_runtime.gte'], '90');
+    expect(swapped['with_runtime.lte'], '150');
+
+    final upToMax = builder.build(
+      const MovieFilters(runtimeMin: 0, runtimeMax: MovieFilters.runtimeSliderMax),
+    );
+    expect(upToMax.containsKey('with_runtime.gte'), isFalse);
+    expect(upToMax.containsKey('with_runtime.lte'), isFalse);
+
+    final under90 = builder.build(const MovieFilters(runtimeMax: 90));
+    expect(under90.containsKey('with_runtime.gte'), isFalse);
+    expect(under90['with_runtime.lte'], '90');
+  });
 }

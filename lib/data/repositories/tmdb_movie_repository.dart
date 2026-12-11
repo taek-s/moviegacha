@@ -2,6 +2,7 @@ import '../../domain/models/discover_page.dart';
 import '../../domain/models/genre.dart';
 import '../../domain/models/movie_detail.dart';
 import '../../domain/models/person.dart';
+import '../../domain/models/watch_provider.dart';
 import '../../domain/repositories/movie_repository.dart';
 import '../../domain/services/critic_quote_provider.dart';
 import '../models/tmdb_movie_payload.dart';
@@ -40,6 +41,9 @@ class TmdbMovieRepository implements MovieRepository {
   Future<List<PersonHit>> searchPeople(String query) {
     return _tmdb.searchPeople(query.trim());
   }
+
+  @override
+  Future<List<StreamingProvider>> watchProviders() => _tmdb.watchProviders();
 
   @override
   Future<MovieDetail> movieDetail(int id) async {

@@ -75,3 +75,27 @@ String formatRuntime(int? minutes) {
   }
   return '$hours시간 $remain분';
 }
+
+/// 러닝타임 필터 표시. 예: "90분 이하", "60-120분", "120분 이상"
+String runtimeFilterLabel(int? min, int? max) {
+  if (min == null && max == null) {
+    return '제한 없음';
+  }
+  if (min == null) {
+    return '$max분 이하';
+  }
+  if (max == null) {
+    return '$min분 이상';
+  }
+  return '$min-$max분';
+}
+
+/// 러닝타임 프리셋. (라벨, 최소, 최대)
+const List<({String label, int? min, int? max})> runtimePresets =
+    <({String label, int? min, int? max})>[
+      (label: '제한 없음', min: null, max: null),
+      (label: '90분 이하', min: null, max: 90),
+      (label: '2시간 이하', min: null, max: 120),
+      (label: '2시간 반 이하', min: null, max: 150),
+      (label: '2시간 이상', min: 120, max: null),
+    ];

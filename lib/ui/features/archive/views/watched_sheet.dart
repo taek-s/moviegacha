@@ -1,0 +1,145 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../domain/models/archive_entry.dart';
+import '../../../../domain/use_cases/archive_query.dart';
+import 'star_rating_picker.dart';
+
+/// 별점 시트에서 사용자가 고른 동작.
+sealed class WatchedSheetResult {
+  const WatchedSheetResult();
+}
+
+class WatchedSave extends WatchedSheetResult {
+  const WatchedSave({required this.stars, required this.memo});
+
+  final double stars;
+  final String memo;
+}
+
+class WatchedDelete extends WatchedSheetResult {
+  const WatchedDelete();
+}
+
+/// "이미 본 영화" 시트. [existing]이 있으면 수정, 없으면 새로 저장합니다.
+Future<WatchedSheetResult?> showWatchedSheet(
+  BuildContext context, {
+  required String title,
+  ArchiveEntry? existing,
+}) {
+  return showModalBottomSheet<WatchedSheetResult>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (BuildContext context) => _WatchedSheet(title: title, existing: existing),
+  );
+}
+
+class _WatchedSheet extends StatefulWidget {
+  const _WatchedSheet({required this.title, this.existing});
+
+  final String title;
+  final ArchiveEntry? existing;
+
+  @override
+  State<_WatchedSheet> createState() => _WatchedSheetState();
+}
+
+class _WatchedSheetState extends State<_WatchedSheet> {
+  late double _stars = widget.existing?.stars ?? 0;
+  late final TextEditingController _memo = TextEditingController(text: widget.existing?.memo ?? '');
+
+  @override
+  void dispose() {
+    _memo.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final editing = widget.existing != null;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          key: const Key('watched_sheet'),
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text(
+              editing ? '내 별점 수정' : '이미 본 영화로 저장',
+              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(widget.title, style: theme.textTheme.bodyMedium),
+            const SizedBox(height: 16),
+            Center(
+              child: StarRatingPicker(
+                value: _stars,
+                onChanged: (double value) => setState(() => _stars = value),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _stars <= 0 ? '별을 눌러 점수를 주세요 (반 개 단위)' : '${formatStars(_stars)}점',
+              key: const Key('watched_sheet_value'),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              key: const Key('watched_memo'),
+              controller: _memo,
+              maxLength: ArchiveEntry.memoMaxLength,
+              maxLines: 3,
+              minLines: 1,
+              decoration: InputDecoration(
+                labelText: '한줄 메모 (선택)',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              key: const Key('watched_save'),
+              onPressed: _stars <= 0
+                  ? null
+                  : () => Navigator.of(context).pop(WatchedSave(stars: _stars, memo: _memo.text)),
+              child: Text(editing ? '저장' : '아카이브에 저장'),
+            ),
+            if (editing) ...<Widget>[
+              const SizedBox(height: 8),
+              TextButton(
+                key: const Key('watched_delete'),
+                style: TextButton.styleFrom(foregroundColor: theme.colorScheme.error),
+                onPressed: () => _confirmDelete(context),
+                child: const Text('아카이브에서 삭제'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => AlertDialog(
+        title: const Text('삭제할까요?'),
+        content: Text('"${widget.title}"을(를) 아카이브에서 지웁니다.'),
+        actions: <Widget>[
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('취소')),
+          TextButton(
+            key: const Key('watched_delete_confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('삭제'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      navigator.pop(const WatchedDelete());
+    }
+  }
+}

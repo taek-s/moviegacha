@@ -38,4 +38,31 @@ void main() {
     final repository = PreferencesFilterRepository();
     expect(await repository.load(), MovieFilters.empty);
   });
+
+  test('OTT selection, runtime and exclude-watched survive a restart', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    await PreferencesFilterRepository().save(
+      const MovieFilters(
+        providerIds: <int>[1883, 8],
+        runtimeMin: 60,
+        runtimeMax: 120,
+        excludeWatched: false,
+      ),
+    );
+    final loaded = await PreferencesFilterRepository().load();
+    expect(loaded.providerIds, <int>[8, 1883]);
+    expect(loaded.runtimeMin, 60);
+    expect(loaded.runtimeMax, 120);
+    expect(loaded.excludeWatched, isFalse);
+    expect(loaded.hasAny, isTrue);
+  });
+
+  test('filters saved before this version default to excluding watched movies', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      PreferencesFilterRepository.storageKey: '{"genreIds":[18]}',
+    });
+    final loaded = await PreferencesFilterRepository().load();
+    expect(loaded.excludeWatched, isTrue);
+    expect(loaded.providerIds, isEmpty);
+  });
 }

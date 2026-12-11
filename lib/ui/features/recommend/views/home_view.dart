@@ -5,9 +5,12 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_frame.dart';
 import '../../../../domain/models/genre.dart';
 import '../../../../domain/models/movie_filters.dart';
+import '../../../../domain/models/watch_provider.dart';
 import '../../../app_providers.dart';
 import '../../../core/catalog/filter_options.dart';
 import '../../about/views/about_view.dart';
+import '../../archive/views/archive_view.dart';
+import '../../archive/views/watched_sheet.dart';
 import '../../filters/views/filter_view.dart';
 import '../view_models/recommend_view_model.dart';
 import 'movie_result_card.dart';
@@ -20,6 +23,8 @@ class HomeView extends ConsumerWidget {
     final state = ref.watch(recommendViewModelProvider);
     final filters = ref.watch(filterViewModelProvider);
     final genres = ref.watch(genreListProvider);
+    final providers =
+        ref.watch(watchProviderListProvider).asData?.value ?? const <StreamingProvider>[];
     final demo = ref.watch(appConfigProvider).demoMode;
     final loadingFilters = filters.isLoading;
     final busy = state.status == RecommendStatus.loading;
@@ -29,6 +34,16 @@ class HomeView extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('무비가챠'),
         actions: <Widget>[
+          IconButton(
+            key: const Key('archive_button'),
+            tooltip: '내 아카이브',
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (BuildContext context) => const ArchiveView()),
+              );
+            },
+            icon: const Icon(Icons.collections_bookmark_outlined),
+          ),
           IconButton(
             key: const Key('filter_button'),
             tooltip: '필터',
@@ -73,6 +88,7 @@ class HomeView extends ConsumerWidget {
                     data: (MovieFilters value) => _FilterSummary(
                       filters: value,
                       genres: genres.asData?.value ?? const <Genre>[],
+                      providers: providers,
                     ),
                     loading: () => const LinearProgressIndicator(),
                     error: (Object error, StackTrace stack) => Text('필터를 불러오지 못했습니다.'),
@@ -172,10 +188,11 @@ class HomeView extends ConsumerWidget {
 }
 
 class _FilterSummary extends StatelessWidget {
-  const _FilterSummary({required this.filters, required this.genres});
+  const _FilterSummary({required this.filters, required this.genres, required this.providers});
 
   final MovieFilters filters;
   final List<Genre> genres;
+  final List<StreamingProvider> providers;
 
   @override
   Widget build(BuildContext context) {
@@ -199,8 +216,29 @@ class _FilterSummary extends StatelessWidget {
       if (normalized.minRating != null)
         Chip(label: Text('평점 ${normalized.minRating!.toStringAsFixed(1)}+')),
       if (normalized.minVoteCount != null) Chip(label: Text('투표 ${normalized.minVoteCount!}+')),
+      if (normalized.providerIds.isNotEmpty)
+        Chip(
+          key: const Key('summary_providers'),
+          label: Text(_providerLabel(normalized.providerIds)),
+        ),
+      if (normalized.runtimeMin != null || normalized.runtimeMax != null)
+        Chip(
+          label: Text('러닝타임 ${runtimeFilterLabel(normalized.runtimeMin, normalized.runtimeMax)}'),
+        ),
     ];
     return Wrap(spacing: 8, runSpacing: 8, children: chips);
+  }
+
+  String _providerLabel(List<int> ids) {
+    final names = <String>[
+      for (final id in ids)
+        for (final provider in providers)
+          if (provider.id == id) providerLabel(provider),
+    ];
+    if (names.length == ids.length && names.length <= 2) {
+      return names.join(', ');
+    }
+    return '내 OTT ${ids.length}개';
   }
 
   String _genreName(int id) {
@@ -225,15 +263,16 @@ class _FilterSummary extends StatelessWidget {
   }
 }
 
-class _ResultBody extends StatelessWidget {
+class _ResultBody extends ConsumerWidget {
   const _ResultBody({required this.state});
 
   final RecommendUiState state;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final movie = state.movie;
     if (movie != null) {
+      final archived = ref.watch(archiveEntryProvider(movie.id));
       return Column(
         children: <Widget>[
           if (state.message != null)
@@ -241,7 +280,38 @@ class _ResultBody extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
               child: Text(state.message!),
             ),
-          Expanded(child: MovieResultCard(movie: movie)),
+          Expanded(
+            child: MovieResultCard(
+              movie: movie,
+              archived: archived,
+              onMarkWatched: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final result = await showWatchedSheet(
+                  context,
+                  title: movie.title,
+                  existing: archived,
+                );
+                final notifier = ref.read(archiveViewModelProvider.notifier);
+                switch (result) {
+                  case WatchedSave(:final stars, :final memo):
+                    if (archived == null) {
+                      await notifier.saveMovie(movie, stars: stars, memo: memo);
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('아카이브에 저장했습니다.')),
+                      );
+                    } else {
+                      await notifier.updateEntry(archived, stars: stars, memo: memo);
+                    }
+                  case WatchedDelete():
+                    if (archived != null) {
+                      await notifier.delete(archived.movieId);
+                    }
+                  case null:
+                    break;
+                }
+              },
+            ),
+          ),
         ],
       );
     }

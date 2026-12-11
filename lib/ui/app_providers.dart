@@ -7,16 +7,21 @@ import '../core/network/proxy_endpoint.dart';
 import '../data/providers/default_critic_quotes.dart';
 import '../data/repositories/mock_movie_repository.dart';
 import '../data/repositories/tmdb_movie_repository.dart';
+import '../data/services/hive_archive_repository.dart';
 import '../data/services/omdb_ratings_cache.dart';
 import '../data/services/omdb_service.dart';
 import '../data/services/preferences_filter_store.dart';
 import '../data/services/tmdb_service.dart';
+import '../domain/models/archive_entry.dart';
 import '../domain/models/genre.dart';
 import '../domain/models/movie_filters.dart';
+import '../domain/models/watch_provider.dart';
+import '../domain/repositories/archive_repository.dart';
 import '../domain/repositories/filter_repository.dart';
 import '../domain/repositories/movie_repository.dart';
 import '../domain/services/critic_quote_provider.dart';
 import '../domain/use_cases/recommend_movie.dart';
+import 'features/archive/view_models/archive_view_model.dart';
 import 'features/filters/view_models/filter_view_model.dart';
 import 'features/recommend/view_models/recommend_view_model.dart';
 
@@ -81,6 +86,31 @@ final FutureProvider<List<Genre>> genreListProvider = FutureProvider<List<Genre>
   Ref ref,
 ) {
   return ref.watch(movieRepositoryProvider).genres();
+});
+
+/// 한국 OTT 목록(필터의 "내 OTT"). 실패하면 화면에서 다시 시도할 수 있습니다.
+final FutureProvider<List<StreamingProvider>> watchProviderListProvider =
+    FutureProvider<List<StreamingProvider>>((Ref ref) {
+      return ref.watch(movieRepositoryProvider).watchProviders();
+    });
+
+/// 이미 본 영화 아카이브 저장소. 기기 안 Hive 박스에 저장합니다.
+final Provider<ArchiveRepository> archiveRepositoryProvider = Provider<ArchiveRepository>(
+  (Ref ref) => HiveArchiveRepository(),
+);
+
+final AsyncNotifierProvider<ArchiveViewModel, List<ArchiveEntry>> archiveViewModelProvider =
+    AsyncNotifierProvider<ArchiveViewModel, List<ArchiveEntry>>(ArchiveViewModel.new);
+
+/// 영화 id로 찾은 아카이브 항목. 결과 카드에 내 별점을 보여 줄 때 씁니다.
+final archiveEntryProvider = Provider.family<ArchiveEntry?, int>((Ref ref, int movieId) {
+  final entries = ref.watch(archiveViewModelProvider).asData?.value ?? const <ArchiveEntry>[];
+  for (final entry in entries) {
+    if (entry.movieId == movieId) {
+      return entry;
+    }
+  }
+  return null;
 });
 
 final personSearchProvider =

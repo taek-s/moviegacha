@@ -9,6 +9,8 @@ import 'package:moviegacha/domain/models/genre.dart';
 import 'package:moviegacha/domain/models/movie_detail.dart';
 import 'package:moviegacha/domain/models/movie_filters.dart';
 import 'package:moviegacha/domain/models/person.dart';
+import 'package:moviegacha/domain/models/watch_provider.dart';
+import 'package:moviegacha/domain/repositories/archive_repository.dart';
 import 'package:moviegacha/domain/repositories/filter_repository.dart';
 import 'package:moviegacha/domain/repositories/movie_repository.dart';
 import 'package:moviegacha/domain/use_cases/recommend_movie.dart';
@@ -193,6 +195,7 @@ Future<void> _pumpHome(
       overrides: <Override>[
         movieRepositoryProvider.overrideWithValue(repository),
         filterRepositoryProvider.overrideWithValue(_MemoryFilters()),
+        archiveRepositoryProvider.overrideWithValue(MemoryArchiveRepository()),
         recommendMovieProvider.overrideWith((Ref ref) {
           return RecommendMovie(
             repository: ref.watch(movieRepositoryProvider),
@@ -219,6 +222,9 @@ class _MemoryFilters implements FilterRepository {
 }
 
 class _WidgetRepository implements MovieRepository {
+  @override
+  Future<List<StreamingProvider>> watchProviders() async => const <StreamingProvider>[];
+
   _WidgetRepository({
     this.page = const DiscoverPage(
       page: 1,

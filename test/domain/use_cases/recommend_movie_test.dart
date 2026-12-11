@@ -4,6 +4,7 @@ import 'package:moviegacha/domain/models/genre.dart';
 import 'package:moviegacha/domain/models/movie_detail.dart';
 import 'package:moviegacha/domain/models/movie_filters.dart';
 import 'package:moviegacha/domain/models/person.dart';
+import 'package:moviegacha/domain/models/watch_provider.dart';
 import 'package:moviegacha/domain/models/recommendation.dart';
 import 'package:moviegacha/domain/repositories/movie_repository.dart';
 import 'package:moviegacha/domain/use_cases/recommend_movie.dart';
@@ -139,9 +140,47 @@ void main() {
     expect((result as RecommendFound).movie.id, 2);
     expect(repository.discoverCalls, 2);
   });
+
+  test('archived (excluded) ids are never drawn', () async {
+    final repository = _FakeRepository(
+      pages: <int, DiscoverPage>{
+        1: DiscoverPage(
+          page: 1,
+          totalPages: 1,
+          totalResults: 2,
+          results: <MovieSummary>[
+            sampleSummary(id: 1, title: '기생충'),
+            sampleSummary(id: 2, title: '올드보이'),
+          ],
+        ),
+      },
+    );
+    final useCase = RecommendMovie(
+      repository: repository,
+      selector: ScriptedMovieSelector(pages: const <int>[1, 1], itemIndexes: const <int>[0, 0]),
+    );
+
+    final result = await useCase.execute(
+      filters: MovieFilters.empty,
+      seenIds: <int>{},
+      excludedIds: <int>{1},
+    );
+    expect(result, isA<RecommendFound>());
+    expect((result as RecommendFound).movie.id, 2);
+
+    final none = await useCase.execute(
+      filters: MovieFilters.empty,
+      seenIds: <int>{},
+      excludedIds: <int>{1, 2},
+    );
+    expect(none, isA<RecommendExhausted>());
+  });
 }
 
 class _FakeRepository implements MovieRepository {
+  @override
+  Future<List<StreamingProvider>> watchProviders() async => const <StreamingProvider>[];
+
   _FakeRepository({required this.pages});
 
   final Map<int, DiscoverPage> pages;
