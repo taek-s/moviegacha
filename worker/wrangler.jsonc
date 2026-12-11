@@ -6,12 +6,20 @@
   "workers_dev": true,
   "preview_urls": false,
   "observability": { "enabled": true },
+  // 영어 리뷰·줄거리 한국어 번역(POST /translate)용 Workers AI
+  "ai": { "binding": "AI" },
   // 같은 Cloudflare 위치에서 IP당 60초에 120회까지. 위치마다 따로 세는 근사치입니다.
   "ratelimits": [
     {
       "name": "RATE_LIMITER",
       "namespace_id": "4201",
       "simple": { "limit": 120, "period": 60 }
+    },
+    // 번역은 비용(Neuron)이 들어서 IP당 60초에 30회로 더 낮게 제한합니다.
+    {
+      "name": "TRANSLATE_LIMITER",
+      "namespace_id": "4202",
+      "simple": { "limit": 30, "period": 60 }
     }
   ]
   // 비밀 값은 여기에 넣지 않습니다. wrangler secret put TMDB_TOKEN / OMDB_KEY
