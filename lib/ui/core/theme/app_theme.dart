@@ -15,6 +15,7 @@ class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       scaffoldBackgroundColor: Colors.white,
+      snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
       appBarTheme: const AppBarTheme(
         backgroundColor: Colors.white,
         foregroundColor: Color(0xFF18181B),
@@ -34,6 +35,7 @@ class AppTheme {
       brightness: Brightness.dark,
       colorScheme: scheme,
       scaffoldBackgroundColor: zinc950,
+      snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
       appBarTheme: const AppBarTheme(
         backgroundColor: zinc950,
         foregroundColor: Colors.white,

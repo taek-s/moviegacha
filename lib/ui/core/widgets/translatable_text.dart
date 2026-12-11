@@ -17,9 +17,13 @@ class TranslatableText extends ConsumerStatefulWidget {
     required this.text,
     required this.section,
     this.style,
+    this.translate = true,
   });
 
   final String text;
+
+  /// false면 번역 대상에서 뺍니다(점수 문구처럼 번역할 필요가 없는 글).
+  final bool translate;
 
   /// 테스트와 접근성 키에 쓰는 구역 이름(overview, tagline, review_0 ...)
   final String section;
@@ -40,7 +44,7 @@ class _TranslatableTextState extends ConsumerState<TranslatableText> {
   bool? _wantTranslated;
   int _generation = 0;
 
-  bool get _translatable => needsKoreanTranslation(widget.text);
+  bool get _translatable => widget.translate && needsKoreanTranslation(widget.text);
 
   bool _auto() => ref.read(autoTranslateProvider).asData?.value ?? false;
 

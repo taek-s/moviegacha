@@ -30,7 +30,7 @@ class FilterView extends ConsumerWidget {
                 20,
                 12,
                 20,
-                24 + MediaQuery.viewInsetsOf(context).bottom,
+                24 + bottomSafeInset(context),
               ),
               children: <Widget>[
                 _ProviderSection(selected: value.providerIds),

@@ -20,7 +20,7 @@ class AboutView extends ConsumerWidget {
       appBar: AppBar(title: const Text('무비가챠')),
       body: AppFrame(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+          padding: EdgeInsets.fromLTRB(20, 12, 20, 32 + bottomSafeInset(context)),
           children: <Widget>[
             Text('MovieGacha', style: theme.textTheme.headlineSmall),
             const SizedBox(height: 8),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/models/archive_entry.dart';
 import '../../../../domain/use_cases/archive_query.dart';
+import '../../../core/widgets/app_frame.dart' show bottomSafeInset;
 import 'star_rating_picker.dart';
 
 /// 별점 시트에서 사용자가 고른 동작.
@@ -29,6 +30,7 @@ Future<WatchedSheetResult?> showWatchedSheet(
   return showModalBottomSheet<WatchedSheetResult>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (BuildContext context) => _WatchedSheet(title: title, existing: existing),
   );
@@ -59,7 +61,7 @@ class _WatchedSheetState extends State<_WatchedSheet> {
     final theme = Theme.of(context);
     final editing = widget.existing != null;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottomSafeInset(context)),
       child: SingleChildScrollView(
         child: Column(
           key: const Key('watched_sheet'),

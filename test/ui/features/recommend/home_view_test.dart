@@ -50,14 +50,14 @@ void main() {
 
     expect(find.text('무비가챠'), findsOneWidget);
     expect(find.text('어떤 영화가 나올까요'), findsOneWidget);
-    expect(find.text('가챠 돌리기'), findsOneWidget);
+    expect(find.text('뽑기'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('recommend_button')));
     await tester.pumpAndSettle();
 
     expect(find.text('기생충'), findsWidgets);
     expect(find.text('Parasite'), findsOneWidget);
-    expect(find.text('한 장 더 뽑기'), findsOneWidget);
+    expect(find.text('뽑기'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('TMDB/JustWatch에서 보기'), 300);
     expect(find.text('TMDB/JustWatch에서 보기'), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const Key('justwatch_attribution')), 300);

@@ -18,7 +18,15 @@ import '../../archive/views/star_rating_picker.dart';
 import 'grade_reveal.dart';
 
 class MovieResultCard extends StatelessWidget {
-  const MovieResultCard({super.key, required this.movie, this.archived, this.onMarkWatched});
+  const MovieResultCard({
+    super.key,
+    required this.movie,
+    this.archived,
+    this.onMarkWatched,
+    this.controller,
+    this.bottomPadding = 12,
+    this.revealEnabled = true,
+  });
 
   final MovieDetail movie;
 
@@ -27,6 +35,15 @@ class MovieResultCard extends StatelessWidget {
 
   /// "이미 본 영화" 또는 "내 별점 수정"
   final VoidCallback? onMarkWatched;
+
+  /// 홈 화면이 "뽑으면 맨 위로" 스크롤하려고 넘기는 컨트롤러
+  final ScrollController? controller;
+
+  /// 목록 맨 아래 여백. 떠 있는 뽑기 버튼과 시스템 바에 가려지지 않게 홈이 넉넉히 줍니다.
+  final double bottomPadding;
+
+  /// 등급 연출을 지금 시작해도 되는지(카드가 화면에 올라왔는지)
+  final bool revealEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -47,11 +64,13 @@ class MovieResultCard extends StatelessWidget {
         ? AppTheme.emerald
         : gradeColor(grade.tier);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+      controller: controller,
+      padding: EdgeInsets.fromLTRB(20, 12, 20, bottomPadding),
       children: <Widget>[
         GradeReveal(
           tier: grade?.tier,
           revealId: movie.id,
+          enabled: revealEnabled,
           borderRadius: 24,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 300),
@@ -213,8 +232,8 @@ class MovieResultCard extends StatelessWidget {
                           ),
                         )
                       else
-                        for (final quote in movie.criticQuotes) ...<Widget>[
-                          _QuoteTile(quote: quote),
+                        for (var i = 0; i < movie.criticQuotes.length; i++) ...<Widget>[
+                          _QuoteTile(quote: movie.criticQuotes[i], index: i),
                           const SizedBox(height: 8),
                         ],
                       const SizedBox(height: 12),
@@ -435,9 +454,10 @@ class _ScoreChip extends StatelessWidget {
 }
 
 class _QuoteTile extends StatelessWidget {
-  const _QuoteTile({required this.quote});
+  const _QuoteTile({required this.quote, required this.index});
 
   final CriticQuote quote;
+  final int index;
 
   @override
   Widget build(BuildContext context) {
@@ -460,7 +480,12 @@ class _QuoteTile extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(quote.text),
+            // 점수 문구("Metacritic 96/100")는 번역하지 않고, 리뷰 발췌 같은 영어 문장만 번역합니다.
+            TranslatableText(
+              text: quote.text,
+              section: 'quote_$index',
+              translate: quote.source != 'Metacritic',
+            ),
           ],
         ),
       ),

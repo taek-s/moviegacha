@@ -119,7 +119,7 @@ class _ArchiveViewState extends ConsumerState<ArchiveView> {
     }
     return ListView(
       key: const Key('archive_list'),
-      padding: const EdgeInsets.only(bottom: 24),
+      padding: EdgeInsets.only(bottom: 24 + bottomSafeInset(context)),
       children: children,
     );
   }
@@ -236,7 +236,7 @@ class _EmptyArchive extends StatelessWidget {
     return Center(
       key: const Key('archive_empty'),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: EdgeInsets.fromLTRB(32, 0, 32, bottomSafeInset(context)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[

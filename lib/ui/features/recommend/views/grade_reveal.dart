@@ -22,6 +22,7 @@ class GradeReveal extends StatefulWidget {
     required this.revealId,
     required this.borderRadius,
     required this.child,
+    this.enabled = true,
   });
 
   final GradeTier? tier;
@@ -31,6 +32,9 @@ class GradeReveal extends StatefulWidget {
   final double borderRadius;
   final Widget child;
 
+  /// false인 동안은 연출을 시작하지 않고 기다립니다. 카드가 스크롤로 맨 위에 올라온 뒤 true로 바꿉니다.
+  final bool enabled;
+
   @override
   State<GradeReveal> createState() => _GradeRevealState();
 }
@@ -39,6 +43,7 @@ class _GradeRevealState extends State<GradeReveal> with SingleTickerProviderStat
   late final AnimationController _controller = AnimationController(vsync: this);
   bool _reduceMotion = false;
   bool _started = false;
+  bool _pending = false;
 
   @override
   void didChangeDependencies() {
@@ -54,11 +59,21 @@ class _GradeRevealState extends State<GradeReveal> with SingleTickerProviderStat
   void didUpdateWidget(covariant GradeReveal oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.revealId != widget.revealId || oldWidget.tier != widget.tier) {
+      _pending = false;
+      _play();
+    } else if (_pending && widget.enabled) {
       _play();
     }
   }
 
   void _play() {
+    if (!widget.enabled) {
+      // 아직 스크롤 중이거나 화면 밖입니다. 켜질 때까지 정지 상태로 기다립니다.
+      _pending = true;
+      _controller.value = 1;
+      return;
+    }
+    _pending = false;
     final tier = widget.tier;
     final duration = _durationFor(tier);
     if (_reduceMotion || duration == Duration.zero) {
