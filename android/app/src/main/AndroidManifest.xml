@@ -46,5 +46,10 @@
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="https"/>
         </intent>
+        <!-- url_launcher LaunchMode.inAppBrowserView (Custom Tabs) on Android 11+:
+             https://developer.chrome.com/blog/custom-tabs-android-11 -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService"/>
+        </intent>
     </queries>
 </manifest>

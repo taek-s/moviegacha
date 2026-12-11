@@ -7,9 +7,9 @@ void main() {
     expect(links.map((KoreanRatingLink l) => l.label), <String>['네이버', '왓챠피디아', '씨네21']);
 
     final naver = links[0].uri;
-    expect(naver.host, 'search.naver.com');
+    expect(naver.host, 'm.search.naver.com');
     expect(naver.path, '/search.naver');
-    expect(naver.queryParameters, <String, String>{'where': 'nexearch', 'query': '기생충 2019 영화'});
+    expect(naver.queryParameters, <String, String>{'query': '기생충 2019 영화'});
     expect(naver.toString(), contains('%EA%B8%B0%EC%83%9D%EC%B6%A9'));
 
     final watcha = links[1].uri;

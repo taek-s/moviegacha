@@ -78,7 +78,7 @@ class TmdbMovieRepository implements MovieRepository {
     final ratings = <RatingScore>[];
     final vote = payload.voteAverage;
     if (vote != null && payload.voteCount > 0) {
-      ratings.add(RatingScore(source: 'TMDB', value: _score(vote)));
+      ratings.add(RatingScore(source: 'TMDB', value: _score(vote), votes: payload.voteCount));
     }
     final imdbId = payload.imdbId;
     var omdbQuotaExceeded = false;

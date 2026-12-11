@@ -14,35 +14,22 @@ class ProviderSearchTarget {
   final String urlTemplate;
 }
 
-/// TMDB provider_id -> 검색 URL.
+/// TMDB provider_id -> 공개 웹 검색 URL(로그인 없이 검색 결과가 나오는 것만).
 ///
-/// ID는 공개된 TMDB watch provider 목록(jellyfin/TMDbLib#482에 정리된 621개)에서 확인했습니다.
-/// 검색 주소는 각 서비스가 200으로 응답하거나, 앱 코드가 그 쿼리를 읽는지 확인한 것만 넣었습니다.
+/// 2026-12-11 curl(모바일 Chrome UA)로 확인한 것만 넣었습니다.
+/// - Watcha "watcha.com/search?query=" → 200, 결과 HTML에 제목 포함
+/// - Apple TV "tv.apple.com/kr/search?term=" → 200, 결과 포함
+/// - Prime Video "primevideo.com/region/fe/search/ref=atv_nb_sug?ie=UTF8&phrase=" → 200, 결과 포함
+/// - Google Play "play.google.com/store/search?q=&c=movies" → 200, 결과 포함
+///
+/// 뺀 것: Netflix("/search?q="는 로그인 페이지로 리다이렉트), TVING(온보딩으로 리다이렉트),
+/// Disney+(검색 주소 404), Wavve·쿠팡플레이(자바스크립트 앱 껍데기라 확인 불가).
+/// 이 서비스들은 TMDB 시청 페이지로 엽니다. 그 페이지의 서비스 로고는 JustWatch를 거쳐 그 작품 페이지로 바로 갑니다.
 const List<ProviderSearchTarget> koreanProviderSearchTargets = <ProviderSearchTarget>[
-  ProviderSearchTarget(
-    providerId: 8,
-    serviceName: 'Netflix',
-    urlTemplate: 'https://www.netflix.com/search?q={title}',
-  ),
-  ProviderSearchTarget(
-    providerId: 175,
-    serviceName: 'Netflix Kids',
-    urlTemplate: 'https://www.netflix.com/search?q={title}',
-  ),
-  ProviderSearchTarget(
-    providerId: 1796,
-    serviceName: 'Netflix Basic with Ads',
-    urlTemplate: 'https://www.netflix.com/search?q={title}',
-  ),
   ProviderSearchTarget(
     providerId: 97,
     serviceName: 'Watcha',
     urlTemplate: 'https://watcha.com/search?query={title}',
-  ),
-  ProviderSearchTarget(
-    providerId: 356,
-    serviceName: 'Wavve',
-    urlTemplate: 'https://www.wavve.com/search?searchWord={title}',
   ),
   ProviderSearchTarget(
     providerId: 2,
@@ -53,6 +40,18 @@ const List<ProviderSearchTarget> koreanProviderSearchTargets = <ProviderSearchTa
     providerId: 350,
     serviceName: 'Apple TV Plus',
     urlTemplate: 'https://tv.apple.com/kr/search?term={title}',
+  ),
+  ProviderSearchTarget(
+    providerId: 9,
+    serviceName: 'Amazon Prime Video',
+    urlTemplate:
+        'https://www.primevideo.com/region/fe/search/ref=atv_nb_sug?ie=UTF8&phrase={title}',
+  ),
+  ProviderSearchTarget(
+    providerId: 119,
+    serviceName: 'Amazon Prime Video',
+    urlTemplate:
+        'https://www.primevideo.com/region/fe/search/ref=atv_nb_sug?ie=UTF8&phrase={title}',
   ),
   ProviderSearchTarget(
     providerId: 3,
@@ -126,23 +125,23 @@ class WatchLinkResolver {
     return uri;
   }
 
-  /// 탭했을 때 먼저 열 주소. 검색 주소가 있으면 그걸, 없으면 TMDB 링크를 고릅니다.
+  /// 탭했을 때 먼저 열 주소.
+  ///
+  /// TMDB 시청 페이지가 있으면 그것을 먼저 엽니다. 이 페이지는 서비스별로 그 작품 페이지 링크
+  /// (예: netflix.com/title/81221938, JustWatch 경유)를 주므로 검색보다 정확하고, 로그인 벽이 없습니다.
+  /// 확인된 웹 검색 주소는 TMDB 링크가 없거나 열리지 않을 때 대신 씁니다.
   ResolvedWatchLink? resolve({
     required int? providerId,
     required String title,
     String? tmdbWatchLink,
   }) {
     final search = providerSearchUri(providerId: providerId, title: title);
-    final fallback = tmdbWatchUri(tmdbWatchLink);
-    if (search != null) {
-      return ResolvedWatchLink(
-        uri: search,
-        kind: WatchLinkKind.providerSearch,
-        fallback: fallback,
-      );
+    final tmdb = tmdbWatchUri(tmdbWatchLink);
+    if (tmdb != null) {
+      return ResolvedWatchLink(uri: tmdb, kind: WatchLinkKind.tmdbWatch, fallback: search);
     }
-    if (fallback != null) {
-      return ResolvedWatchLink(uri: fallback, kind: WatchLinkKind.tmdbWatch);
+    if (search != null) {
+      return ResolvedWatchLink(uri: search, kind: WatchLinkKind.providerSearch);
     }
     return null;
   }
@@ -181,7 +180,7 @@ class WatchLinkOpener {
     }
     final fallback = resolved.fallback;
     if (fallback != null && fallback != resolved.uri && await _try(fallback)) {
-      return WatchOpenResult.openedTmdb;
+      return WatchOpenResult.openedSearch;
     }
     return WatchOpenResult.failed;
   }

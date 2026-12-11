@@ -10,6 +10,8 @@ import 'package:moviegacha/domain/models/movie_filters.dart';
 import 'package:moviegacha/domain/models/person.dart';
 import 'package:moviegacha/domain/models/watch_provider.dart';
 import 'package:moviegacha/domain/repositories/archive_repository.dart';
+import 'package:moviegacha/domain/repositories/wishlist_repository.dart';
+import 'package:moviegacha/domain/models/wishlist_entry.dart';
 import 'package:moviegacha/domain/repositories/filter_repository.dart';
 import 'package:moviegacha/domain/repositories/movie_repository.dart';
 import 'package:moviegacha/domain/use_cases/recommend_movie.dart';
@@ -38,7 +40,7 @@ void main() {
     final badge = find.byKey(const Key('grade_badge'));
     expect(badge, findsOneWidget);
     expect(find.descendant(of: badge, matching: find.text('SSR')), findsOneWidget);
-    expect(find.descendant(of: badge, matching: find.text('91.3')), findsOneWidget);
+    expect(find.descendant(of: badge, matching: find.text('86.3')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('grade_badge')));
     await tester.pumpAndSettle();
@@ -62,7 +64,7 @@ void main() {
     expect(saved.stars, 4.5);
     expect(saved.memo, '두 번 봐도 좋음');
     expect(saved.tier, 'SSR');
-    expect(saved.score, 91.3);
+    expect(saved.score, 86.3);
     expect(find.byKey(const Key('my_stars')), findsOneWidget);
     expect(find.byKey(const Key('edit_stars_button')), findsOneWidget);
 
@@ -188,6 +190,90 @@ void main() {
     expect(find.byKey(const Key('empty_state')), findsOneWidget);
     expect(find.textContaining('고른 OTT에서 볼 수 있는 영화'), findsOneWidget);
   });
+
+  testWidgets('wishlist: add from the card, then rate it into 봤어요 from the wishlist tab', (
+    WidgetTester tester,
+  ) async {
+    final archive = MemoryArchiveRepository();
+    final wishlist = MemoryWishlistRepository();
+    await _pump(
+      tester,
+      repository: _Repo(),
+      archive: archive,
+      wishlist: wishlist,
+      pages: const <int>[1],
+    );
+    await tester.tap(find.byKey(const Key('recommend_button')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('봤어요 · 평가하기'), findsOneWidget);
+    expect(find.text('이미 본 영화'), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('wishlist_button')));
+    await tester.tap(find.byKey(const Key('wishlist_button')));
+    await tester.pumpAndSettle();
+    expect((await wishlist.all()).single.movieId, 1);
+    expect(find.text('보고 싶어요에 담았어요.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('archive_button')));
+    await tester.pumpAndSettle();
+    expect(find.text('내 영화'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tab_wishlist')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('wishlist_entry_1')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('wishlist_rate_1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('watched_sheet')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('star_pick_4.0')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('watched_save')));
+    await tester.pumpAndSettle();
+
+    expect(await wishlist.all(), isEmpty);
+    final saved = (await archive.find(1))!;
+    expect(saved.stars, 4);
+    expect(saved.tier, 'SSR');
+    expect(find.byKey(const Key('wishlist_empty')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tab_watched')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('archive_entry_1')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rating a wishlisted movie from the card removes it from the wishlist', (
+    WidgetTester tester,
+  ) async {
+    final archive = MemoryArchiveRepository();
+    final wishlist = MemoryWishlistRepository(<WishlistEntry>[
+      WishlistEntry(
+        movieId: 1,
+        title: '기생충',
+        originalTitle: 'Parasite',
+        addedAt: DateTime(2026, 12, 1),
+      ),
+    ]);
+    await _pump(
+      tester,
+      repository: _Repo(),
+      archive: archive,
+      wishlist: wishlist,
+      pages: const <int>[1],
+    );
+    await tester.tap(find.byKey(const Key('recommend_button')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('mark_watched_button')));
+    await tester.tap(find.byKey(const Key('mark_watched_button')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('star_pick_3.5')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('watched_save')));
+    await tester.pumpAndSettle();
+    expect(await wishlist.all(), isEmpty);
+    expect((await archive.find(1))!.stars, 3.5);
+    // 평가한 뒤에는 기록 버튼 대신 내 평가와 "평가 수정"이 보입니다.
+    expect(find.byKey(const Key('wishlist_button')), findsNothing);
+    expect(find.text('평가 수정'), findsOneWidget);
+  });
 }
 
 ArchiveEntry _entry(int id, String title, double stars, int day) {
@@ -206,6 +292,7 @@ Future<void> _pump(
   required _Repo repository,
   required ArchiveRepository archive,
   required List<int> pages,
+  WishlistRepository? wishlist,
   List<int> itemIndexes = const <int>[0],
   MovieFilters filters = MovieFilters.empty,
   Size size = const Size(390, 844),
@@ -220,6 +307,7 @@ Future<void> _pump(
         movieRepositoryProvider.overrideWithValue(repository),
         filterRepositoryProvider.overrideWithValue(_MemoryFilters(filters)),
         archiveRepositoryProvider.overrideWithValue(archive),
+        wishlistRepositoryProvider.overrideWithValue(wishlist ?? MemoryWishlistRepository()),
         recommendMovieProvider.overrideWith((Ref ref) {
           return RecommendMovie(
             repository: ref.watch(movieRepositoryProvider),

@@ -14,6 +14,7 @@ import '../../../app_providers.dart';
 import '../../../core/catalog/filter_options.dart';
 import '../../../core/theme/app_text.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/catalog/record_labels.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/watch/external_watch_opener.dart';
@@ -35,6 +36,8 @@ class MovieResultCard extends StatelessWidget {
     required this.movie,
     this.archived,
     this.onMarkWatched,
+    this.wishlisted = false,
+    this.onToggleWishlist,
     this.controller,
     this.bottomPadding = AppSpacing.fabClearance,
     this.revealEnabled = true,
@@ -45,8 +48,14 @@ class MovieResultCard extends StatelessWidget {
   /// 아카이브에 이미 있으면 내 별점을 보여 줍니다.
   final ArchiveEntry? archived;
 
-  /// "이미 본 영화" 스위치 또는 "내 별점 수정"
+  /// "봤어요 · 평가하기" 또는 "평가 수정"
   final VoidCallback? onMarkWatched;
+
+  /// "보고 싶어요"에 담겨 있는지
+  final bool wishlisted;
+
+  /// "보고 싶어요" 담기/빼기
+  final VoidCallback? onToggleWishlist;
 
   /// 홈 화면이 "뽑으면 맨 위로" 스크롤하려고 넘기는 컨트롤러
   final ScrollController? controller;
@@ -82,6 +91,8 @@ class MovieResultCard extends StatelessWidget {
                     grade: grade,
                     archived: archived,
                     onMarkWatched: onMarkWatched,
+                    wishlisted: wishlisted,
+                    onToggleWishlist: onToggleWishlist,
                   ),
                   const _TicketDivider(),
                   _CardDetails(movie: movie, grade: grade),
@@ -103,12 +114,16 @@ class _HeroHeader extends StatelessWidget {
     required this.grade,
     required this.archived,
     required this.onMarkWatched,
+    this.wishlisted = false,
+    this.onToggleWishlist,
   });
 
   final MovieDetail movie;
   final MovieGrade? grade;
   final ArchiveEntry? archived;
   final VoidCallback? onMarkWatched;
+  final bool wishlisted;
+  final VoidCallback? onToggleWishlist;
 
   static const double heroHeight = 176;
   static const double posterOverlap = 64;
@@ -136,11 +151,19 @@ class _HeroHeader extends StatelessWidget {
           Positioned(
             left: 12,
             top: 12,
-            child: GradeBadge.fromGrade(
-              grade!,
-              key: const Key('grade_badge'),
-              size: GradeBadgeSize.md,
-              onTap: () => showGradeExplanation(context, grade!),
+            child: Row(
+              children: <Widget>[
+                GradeBadge.fromGrade(
+                  grade!,
+                  key: const Key('grade_badge'),
+                  size: GradeBadgeSize.md,
+                  onTap: () => showGradeExplanation(context, grade!),
+                ),
+                if (grade!.lowConfidence) ...<Widget>[
+                  const SizedBox(width: 6),
+                  _LowConfidenceTag(onTap: () => showGradeExplanation(context, grade!)),
+                ],
+              ],
             ),
           ),
         Padding(
@@ -189,9 +212,13 @@ class _HeroHeader extends StatelessWidget {
                           ],
                         ),
                       ],
-                      if (onMarkWatched != null) ...<Widget>[
+                      if (mine == null && onMarkWatched != null) ...<Widget>[
                         const SizedBox(height: 8),
-                        _WatchedToggle(watched: mine != null, onTap: onMarkWatched!),
+                        _CardActions(
+                          onRate: onMarkWatched!,
+                          wishlisted: wishlisted,
+                          onToggleWishlist: onToggleWishlist,
+                        ),
                       ],
                       if (mine != null) ...<Widget>[
                         const SizedBox(height: 4),
@@ -226,7 +253,7 @@ class _HeroHeader extends StatelessWidget {
                             child: TextButton(
                               key: const Key('edit_stars_button'),
                               onPressed: onMarkWatched,
-                              child: const Text('내 별점 수정'),
+                              child: const Text('평가 수정'),
                             ),
                           ),
                       ],
@@ -398,51 +425,99 @@ class _PosterFallback extends StatelessWidget {
   }
 }
 
-/// "이미 본 영화" 스위치 행. 누르면 별점 시트가 열립니다(저장/수정/삭제는 시트에서).
-class _WatchedToggle extends StatelessWidget {
-  const _WatchedToggle({required this.watched, required this.onTap});
+/// 결과 카드의 기록 버튼: "봤어요 · 평가하기"(별점 시트를 열어 평가와 함께 저장)와 "보고 싶어요"(위시리스트 담기/빼기).
+class _CardActions extends StatelessWidget {
+  const _CardActions({required this.onRate, required this.wishlisted, this.onToggleWishlist});
 
-  final bool watched;
+  final VoidCallback onRate;
+  final bool wishlisted;
+  final VoidCallback? onToggleWishlist;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.cs;
+    final toggle = onToggleWishlist;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: <Widget>[
+        FilledButton.tonalIcon(
+          key: const Key('mark_watched_button'),
+          onPressed: onRate,
+          style: _compactStyle,
+          icon: const Icon(Icons.star_rounded, size: 18),
+          label: const Text(watchedActionLabel),
+        ),
+        if (toggle != null)
+          Semantics(
+            toggled: wishlisted,
+            child: wishlisted
+                ? FilledButton.icon(
+                    key: const Key('wishlist_button'),
+                    onPressed: toggle,
+                    style: _compactStyle.merge(
+                      FilledButton.styleFrom(
+                        backgroundColor: scheme.secondaryContainer,
+                        foregroundColor: scheme.onSecondaryContainer,
+                      ),
+                    ),
+                    icon: const Icon(Icons.bookmark_rounded, size: 18),
+                    label: const Text('보고 싶어요'),
+                  )
+                : OutlinedButton.icon(
+                    key: const Key('wishlist_button'),
+                    onPressed: toggle,
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.bookmark_border_rounded, size: 18),
+                    label: const Text('보고 싶어요'),
+                  ),
+          ),
+      ],
+    );
+  }
+
+  static final ButtonStyle _compactStyle = FilledButton.styleFrom(
+    visualDensity: VisualDensity.compact,
+    minimumSize: const Size(0, 36),
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  );
+}
+
+/// 등급 배지 옆 "평가 부족" 표시. 누르면 계산 내역이 열립니다.
+class _LowConfidenceTag extends StatelessWidget {
+  const _LowConfidenceTag({required this.onTap});
+
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = context.cs;
     return Semantics(
-      container: true,
       button: true,
-      toggled: watched,
-      label: '이미 본 영화',
+      label: '평가 부족. 등급 계산 내역 보기',
       excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        key: const Key('mark_watched_button'),
-        borderRadius: AppRadius.smAll,
+      child: GestureDetector(
+        key: const Key('low_confidence_tag'),
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              SizedBox(
-                width: 40,
-                height: 24,
-                child: FittedBox(
-                  child: IgnorePointer(
-                    child: Switch(
-                      value: watched,
-                      onChanged: (_) {},
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '이미 본 영화',
-                style: AppText.meta.copyWith(fontSize: 13, color: scheme.onSurface),
-              ),
-            ],
+        child: Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: scheme.surface.withValues(alpha: 0.85),
+            borderRadius: AppRadius.smAll,
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Text(
+            '평가 부족',
+            style: AppText.meta.copyWith(fontSize: 11, color: scheme.onSurfaceVariant),
           ),
         ),
       ),

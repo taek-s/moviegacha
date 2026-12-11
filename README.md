@@ -18,7 +18,8 @@ Android, iOS용 Flutter 앱입니다. 화면 언어는 한국어입니다.
 - **내 OTT에서만 뽑기**: 구독 중인 서비스를 여러 개 고르면, 그중 한 곳이라도 한국에서 구독(정액제)으로 볼 수 있는 영화만 뽑습니다. 선택은 기기에 저장됩니다.
 - **러닝타임 필터**: 최소/최대 분 범위 슬라이더(0-240분, 10분 단위)와 "90분 이하", "2시간 이하", "2시간 반 이하", "2시간 이상" 프리셋
 - **등급 연출**: 평점을 종합해 SSR / SR / R / N 등급을 매기고, 카드가 나올 때 등급별 효과를 보여 줍니다. 배지를 누르면 계산 내역이 나옵니다.
-- **이미 본 영화 아카이브**: 결과 카드의 "이미 본 영화"로 0.5-5점(반 개 단위) 내 별점과 한줄 메모를 기기에 저장합니다. 상단의 아카이브 화면에서 별점별로 묶거나 거르고, 최근 순/별점 순으로 정렬하고, 수정·삭제할 수 있습니다.
+- **봤어요 · 평가하기**: 결과 카드의 "봤어요 · 평가하기"로 0.5-5점(반 개 단위) 내 별점과 한줄 메모를 함께 기기에 저장합니다. 상단 "내 영화" 화면의 "봤어요" 탭에서 별점별로 묶거나 거르고, 최근 순/별점 순으로 정렬하고, 수정·삭제할 수 있습니다.
+- **보고 싶어요(위시리스트)**: 결과 카드의 "보고 싶어요"로 담고(다시 누르면 빼기), "내 영화" 화면의 "보고 싶어요" 탭에서 최근 담은 순으로 봅니다. 항목의 "봤어요 · 평가하기"로 별점을 매기면 "봤어요"로 옮겨집니다. 카드에서 평가해도 위시리스트에서 빠집니다. Hive 박스 `wishlist_v1`에 기기에만 저장합니다.
 - **한국어 번역**: 한국어 줄거리나 한줄 문구가 없으면 영어 원문을 가져와 기계 번역하고, 영어 리뷰와 평론 한줄(리뷰 발췌)도 번역합니다. "Metacritic 96/100" 같은 점수 문구는 번역하지 않습니다. 번역문에는 "자동 번역" 표시가 붙고, 글마다 "원문 보기" / "번역 보기"로 바꿀 수 있습니다. 정보 화면의 "영어 글 자동 번역" 스위치로 끌 수 있고(기본 켜짐) 기기에 저장됩니다.
 - **국내 평점·평론 바로가기**: 네이버, 왓챠피디아, 씨네21의 검색 결과를 외부 앱/브라우저로 엽니다. 점수는 가져오지 않습니다.
 - **한 줄 필터 요약**: 고른 조건은 화면 맨 위에 작은 칩 한 줄로 가로 스크롤됩니다. 맨 앞 "필터 N" 칩을 누르면 필터 화면이 열리고, 오른쪽 화살표로 모든 칩을 펼칠 수 있습니다(기본은 접힘). 필터가 없으면 "전체 영화에서 뽑기" 칩 하나만 보입니다. 뽑기 기록 초기화는 상단의 되돌리기 아이콘으로 옮겼습니다.
@@ -40,15 +41,15 @@ targetSdk 36(Flutter 3.50 기본값)이라 Android 15 이상에서는 앱이 화
 - 앱은 같은 글을 두 번 요청하지 않고(기기 메모리), 프록시도 같은 글을 두 번 번역하지 않습니다(아래 참고).
 - 데모 모드에서는 번역을 쓰지 않습니다.
 
-### 국내 평점·평론 바로가기
+### 국내 평점·평론 바로가기와 OTT 링크
 
-한국어 제목(없으면 원제)으로 검색 주소를 만들어 엽니다. 2026-12-11에 형식을 확인했습니다.
+외부 링크는 모두 같은 순서로 엽니다(`lib/ui/core/watch/external_url_opener.dart`): **Custom Tab(`LaunchMode.inAppBrowserView`) → 외부 브라우저(`externalApplication`) → `platformDefault`**.
+예전에는 `externalApplication`만 써서, 네이버·왓챠피디아·Netflix처럼 자기 도메인을 App Link로 가져가는 앱이 깔려 있으면 그 앱이 주소를 받아 검색어 없이 첫 화면만 열렸습니다. Custom Tab은 주소를 브라우저 탭에서 그대로 엽니다. Android 11+ 패키지 가시성 때문에 AndroidManifest `<queries>`에 https VIEW와 `android.support.customtabs.action.CustomTabsService`를 선언했습니다.
 
-| 사이트 | 주소 |
-| --- | --- |
-| 네이버 | `https://search.naver.com/search.naver?where=nexearch&query={제목} {연도} 영화` |
-| 왓챠피디아 | `https://pedia.watcha.com/ko-KR/search?query={제목}` |
-| 씨네21 | `https://cine21.com/search?query={제목}` |
+- 네이버: `https://m.search.naver.com/search.naver?query=제목 연도 영화` (curl 200, 결과 확인)
+- 왓챠피디아: `https://pedia.watcha.com/ko-KR/search?query=제목` (브라우저 헤더로 curl 200, 결과 확인)
+- 씨네21: `https://cine21.com/search?query=제목` (curl 200, 결과 확인)
+- OTT 로고: TMDB 시청 페이지(`themoviedb.org/movie/{id}/watch?locale=KR`)를 먼저 엽니다. 이 페이지의 서비스 로고는 JustWatch를 거쳐 그 작품 페이지(예: netflix.com/title/…)로 바로 갑니다. TMDB 링크가 없거나 열리지 않으면 로그인 없이 결과가 나오는 웹 검색(Watcha, Apple TV, Prime Video, Google Play)을 씁니다. Netflix·TVING(로그인/온보딩으로 리다이렉트), Disney+(검색 주소 404), Wavve·쿠팡플레이(자바스크립트 앱이라 확인 불가)는 검색 주소를 쓰지 않습니다.
 
 ### 내 OTT 필터
 
@@ -60,25 +61,29 @@ targetSdk 36(Flutter 3.50 기본값)이라 Android 15 이상에서는 앱이 화
 
 ### 등급 계산
 
-종합 점수(0-100)는 있는 평점만 100점 만점으로 바꿔 **같은 비중으로 평균**합니다. 가중치는 없습니다.
+평점을 단순 평균하면 한 플랫폼에 표가 적은 높은 점수 하나만 있어도 SSR이 나옵니다. 그래서 다음처럼 계산합니다(`lib/domain/grading/movie_grade.dart`).
 
-| 출처 | 환산 |
+1. 출처별 점수를 0-100으로 바꿉니다: IMDb·TMDB ×10, Rotten Tomatoes %, Metacritic 그대로.
+2. **베이지안 평균(축소)**: 사용자 평점은 `(n·x + m·C) / (n + m)`으로, 표 수 n이 적을수록 플랫폼 평균 C 쪽으로 당깁니다. IMDb Top 250이 쓰던 가중 평점 `WR = v/(v+m)·R + m/(v+m)·C`와 같은 꼴입니다.
+   - TMDB: C = 65, m = 300 (n = TMDB vote_count)
+   - IMDb: C = 63 (IMDb 가중 평점 중앙값 6.3), m = 3,000 (n = OMDb imdbVotes)
+   - Rotten Tomatoes: C = 60(Fresh 기준), Metacritic: C = 58. OMDb가 리뷰 수를 주지 않아 원래 점수를 75%만 반영합니다.
+   - 사용자 평점인데 표 수를 모르면 50%만 반영합니다.
+3. 보정한 점수를 같은 비중으로 평균합니다.
+4. **출처 수 상한**: 출처 1개면 최대 R, 2개면 최대 SR, SSR은 3개 이상일 때만.
+5. **평가 부족**: 출처가 1개이거나 사용자 표 합이 100 미만이면 배지 옆에 "평가 부족"을 붙입니다.
+
+| 등급 | 종합 점수 |
 | --- | --- |
-| IMDb | 10점 만점 × 10 |
-| Rotten Tomatoes | % 그대로 |
-| Metacritic | 100점 만점 그대로 |
-| TMDB | 10점 만점 × 10 |
+| SSR | 85 이상 (출처 3개 이상) |
+| SR | 75 이상 85 미만 (출처 2개 이상) |
+| R | 65 이상 75 미만 |
+| N | 65 미만 |
 
-OMDb 한도 등으로 TMDB만 있으면 TMDB 하나로 계산하고, 평점이 하나도 없으면 등급을 매기지 않습니다(효과 없음).
+배지나 "평가 부족"을 누르면 출처별 원래 점수 → 보정 점수, 상한 적용 여부, 계산 방법이 나옵니다.
+플랫폼별 분포 정규화(z-score·백분위)는 플랫폼 전체 분포 자료가 공개된 형태로 없어 넣지 않고, 대신 플랫폼별 사전 평균 C로 위치 차이를 반영했습니다.
 
-| 등급 | 종합 점수 | 연출 |
-| --- | --- | --- |
-| SSR | 85 이상 | 금색 광채, 입자 폭발, 카드 흔들림, 강한 진동 |
-| SR | 75 이상 85 미만 | 보라색 광채, 작은 입자, 약한 진동 |
-| R | 65 이상 75 미만 | 파란 빛줄기가 카드를 훑음 |
-| N | 65 미만 | 효과 없음 |
-
-연출은 한 번만 재생되고 끝납니다. 기기의 "애니메이션 줄이기(애니메이션 제거)"가 켜져 있으면 움직임과 진동 없이 테두리 색과 광채만 보여 줍니다. 계산은 `lib/domain/grading/movie_grade.dart`에 있습니다.
+참고: Bayesian average(https://en.wikipedia.org/wiki/Bayesian_average), Evan Miller "Bayesian Average Ratings"(https://www.evanmiller.org/bayesian-average-ratings.html), IMDb 평점 FAQ(https://help.imdb.com/article/imdb/track-movies-tv/ratings-faq/G67Y87TFYYP6TWAV), IMDb 평점 분포(https://distributionofthings.com/imdb-movie-ratings/), Rotten Tomatoes(https://www.rottentomatoes.com/about), Metacritic 최소 리뷰 4개(https://metacritichelp.zendesk.com/hc/en-us/articles/14482677385367-What-does-tbd-mean).
 
 ### 아카이브 저장
 

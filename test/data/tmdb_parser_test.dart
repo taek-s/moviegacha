@@ -118,6 +118,7 @@ void main() {
   test('maps OMDb rating sources and ignores a failed response', () {
     final ratings = parseOmdbRatings(<String, dynamic>{
       'Response': 'True',
+      'imdbVotes': '1,034,567',
       'Ratings': <Map<String, dynamic>>[
         <String, dynamic>{'Source': 'Internet Movie Database', 'Value': '8.5/10'},
         <String, dynamic>{'Source': 'Rotten Tomatoes', 'Value': '99%'},
@@ -129,6 +130,9 @@ void main() {
       'Rotten Tomatoes',
       'Metacritic',
     ]);
+    expect(ratings.first.votes, 1034567);
+    expect(ratings[1].votes, isNull);
+    expect(parseVoteCount('N/A'), isNull);
     expect(
       parseOmdbRatings(<String, dynamic>{'Response': 'False', 'Error': 'not found'}),
       isEmpty,

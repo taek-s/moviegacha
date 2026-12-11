@@ -8,6 +8,10 @@ import '../data/providers/default_critic_quotes.dart';
 import '../data/repositories/mock_movie_repository.dart';
 import '../data/repositories/tmdb_movie_repository.dart';
 import '../data/services/hive_archive_repository.dart';
+import '../data/services/hive_wishlist_repository.dart';
+import '../domain/models/wishlist_entry.dart';
+import '../domain/repositories/wishlist_repository.dart';
+import 'features/archive/view_models/wishlist_view_model.dart';
 import '../data/services/omdb_ratings_cache.dart';
 import '../data/services/omdb_service.dart';
 import '../data/services/preferences_filter_store.dart';
@@ -106,6 +110,20 @@ final Provider<ArchiveRepository> archiveRepositoryProvider = Provider<ArchiveRe
 
 final AsyncNotifierProvider<ArchiveViewModel, List<ArchiveEntry>> archiveViewModelProvider =
     AsyncNotifierProvider<ArchiveViewModel, List<ArchiveEntry>>(ArchiveViewModel.new);
+
+/// "보고 싶어요" 저장소. 기기 안 Hive 박스(`wishlist_v1`)에 저장합니다.
+final Provider<WishlistRepository> wishlistRepositoryProvider = Provider<WishlistRepository>(
+  (Ref ref) => HiveWishlistRepository(),
+);
+
+final AsyncNotifierProvider<WishlistViewModel, List<WishlistEntry>> wishlistViewModelProvider =
+    AsyncNotifierProvider<WishlistViewModel, List<WishlistEntry>>(WishlistViewModel.new);
+
+/// 이 영화가 "보고 싶어요"에 있는지
+final wishlistedProvider = Provider.family<bool, int>((Ref ref, int movieId) {
+  final entries = ref.watch(wishlistViewModelProvider).asData?.value ?? const <WishlistEntry>[];
+  return entries.any((WishlistEntry e) => e.movieId == movieId);
+});
 
 /// 영화 id로 찾은 아카이브 항목. 결과 카드에 내 별점을 보여 줄 때 씁니다.
 final archiveEntryProvider = Provider.family<ArchiveEntry?, int>((Ref ref, int movieId) {

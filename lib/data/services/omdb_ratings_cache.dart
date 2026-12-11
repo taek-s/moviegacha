@@ -31,7 +31,8 @@ class MemoryOmdbRatingsCache implements OmdbRatingsCache {
 class PreferencesOmdbRatingsCache implements OmdbRatingsCache {
   PreferencesOmdbRatingsCache({this._preferences});
 
-  static const String storageKey = 'moviegacha_omdb_cache_v1';
+  /// v2: IMDb 표 수(imdbVotes)도 저장합니다. v1에는 표 수가 없어 다시 받습니다.
+  static const String storageKey = 'moviegacha_omdb_cache_v2';
 
   final SharedPreferences? _preferences;
 
@@ -54,7 +55,8 @@ class PreferencesOmdbRatingsCache implements OmdbRatingsCache {
       final source = item['source'];
       final value = item['value'];
       if (source is String && value is String && source.isNotEmpty && value.isNotEmpty) {
-        ratings.add(RatingScore(source: source, value: value));
+        final votes = item['votes'];
+        ratings.add(RatingScore(source: source, value: value, votes: votes is int ? votes : null));
       }
     }
     return ratings;
@@ -63,9 +65,13 @@ class PreferencesOmdbRatingsCache implements OmdbRatingsCache {
   @override
   Future<void> write(String imdbId, List<RatingScore> ratings) async {
     final all = await _load();
-    all[imdbId.trim().toLowerCase()] = <Map<String, String>>[
+    all[imdbId.trim().toLowerCase()] = <Map<String, Object>>[
       for (final rating in ratings)
-        <String, String>{'source': rating.source, 'value': rating.value},
+        <String, Object>{
+          'source': rating.source,
+          'value': rating.value,
+          if (rating.votes != null) 'votes': rating.votes!,
+        },
     ];
     final prefs = await _prefs();
     await prefs.setString(storageKey, jsonEncode(all));

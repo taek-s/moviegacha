@@ -24,10 +24,13 @@ class CastMember {
 }
 
 class RatingScore {
-  const RatingScore({required this.source, required this.value});
+  const RatingScore({required this.source, required this.value, this.votes});
 
   final String source;
   final String value;
+
+  /// 이 점수를 만든 표 수(TMDB vote_count, IMDb imdbVotes). 모르면 null.
+  final int? votes;
 }
 
 class UserReview {

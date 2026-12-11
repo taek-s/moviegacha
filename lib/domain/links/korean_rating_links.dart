@@ -13,7 +13,7 @@ class KoreanRatingLinks {
   const KoreanRatingLinks._();
 
   /// 2026-12-11 확인한 검색 주소 형식:
-  /// - 네이버 `search.naver.com/search.naver?where=nexearch&query=제목 연도 영화`
+  /// - 네이버 `m.search.naver.com/search.naver?query=제목 연도 영화` (PC 주소는 모바일로 리다이렉트되므로 처음부터 모바일)
   /// - 왓챠피디아 `pedia.watcha.com/ko-KR/search?query=제목`
   /// - 씨네21 `cine21.com/search?query=제목`
   static List<KoreanRatingLink> build({required String title, String? originalTitle, int? year}) {
@@ -29,8 +29,7 @@ class KoreanRatingLinks {
       KoreanRatingLink(
         id: 'naver',
         label: '네이버',
-        uri: Uri.https('search.naver.com', '/search.naver', <String, String>{
-          'where': 'nexearch',
+        uri: Uri.https('m.search.naver.com', '/search.naver', <String, String>{
           'query': naverQuery,
         }),
       ),

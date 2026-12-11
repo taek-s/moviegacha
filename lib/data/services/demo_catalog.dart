@@ -645,8 +645,8 @@ DemoMovie _movie({
           .toList(),
       overview: overview,
       ratings: <RatingScore>[
-        RatingScore(source: 'TMDB', value: '${vote.toStringAsFixed(1)}/10'),
-        RatingScore(source: 'IMDb', value: imdb),
+        RatingScore(source: 'TMDB', value: '${vote.toStringAsFixed(1)}/10', votes: votes),
+        RatingScore(source: 'IMDb', value: imdb, votes: votes * 10),
         RatingScore(source: 'Rotten Tomatoes', value: rotten),
         RatingScore(source: 'Metacritic', value: meta),
       ],

@@ -30,8 +30,8 @@ MovieDetail sampleMovie({
     cast: const <CastMember>[CastMember(name: '송강호', character: '기택')],
     overview: '데모 줄거리입니다.',
     ratings: const <RatingScore>[
-      RatingScore(source: 'TMDB', value: '8.5/10'),
-      RatingScore(source: 'IMDb', value: '8.5/10'),
+      RatingScore(source: 'TMDB', value: '8.5/10', votes: 18000),
+      RatingScore(source: 'IMDb', value: '8.5/10', votes: 1000000),
       RatingScore(source: 'Rotten Tomatoes', value: '99%'),
       RatingScore(source: 'Metacritic', value: '96/100'),
     ],

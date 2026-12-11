@@ -125,37 +125,91 @@ String formatScore(double value) {
       : rounded.toStringAsFixed(1);
 }
 
+String _votes(int votes) {
+  final text = votes.toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < text.length; i++) {
+    if (i > 0 && (text.length - i) % 3 == 0) {
+      buffer.write(',');
+    }
+    buffer.write(text[i]);
+  }
+  return buffer.toString();
+}
+
+/// 등급 계산 내역. 출처별 원래 점수 → 보정 점수, 출처 수 상한, 평가 부족 여부와 계산 방법을 보여 줍니다.
 Future<void> showGradeExplanation(BuildContext context, MovieGrade grade) {
   return showDialog<void>(
     context: context,
     builder: (BuildContext context) {
       final theme = Theme.of(context);
+      final small = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
       return AlertDialog(
         key: const Key('grade_explanation'),
         title: Text('${grade.tier.label} 등급 · 종합 ${formatScore(grade.score)}점'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            for (final component in grade.components)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  '${component.source}  ${component.raw} → ${formatScore(component.score)}점',
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              for (final c in grade.components)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text.rich(
+                    TextSpan(
+                      children: <InlineSpan>[
+                        TextSpan(
+                          text: '${c.source}  ${c.raw}',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        if (c.votes != null)
+                          TextSpan(text: ' (${_votes(c.votes!)}표)', style: small),
+                        TextSpan(
+                          text: formatScore(c.score) == formatScore(c.adjusted)
+                              ? '  → ${formatScore(c.adjusted)}'
+                              : '  → ${formatScore(c.score)} → 보정 ${formatScore(c.adjusted)}',
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
+              if (grade.capped)
+                Padding(
+                  key: const Key('grade_capped_note'),
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '점수로는 ${grade.uncappedTier!.label}이지만 평점 출처가 ${grade.components.length}개뿐이라 '
+                    '${grade.tier.label}까지만 줍니다.',
+                    style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (grade.lowConfidence)
+                Padding(
+                  key: const Key('grade_low_confidence_note'),
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '평가 부족: 평점 출처가 하나뿐이거나 사용자 표가 적어 등급을 믿기 어렵습니다.',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Text(
+                '계산 방법\n'
+                '1. 평점을 100점 만점으로 바꿉니다(IMDb·TMDB ×10, Rotten Tomatoes %, Metacritic 그대로).\n'
+                '2. 표가 적은 평점은 플랫폼 평균 쪽으로 당깁니다(베이지안 평균). '
+                'TMDB는 300표, IMDb는 3,000표를 평균값으로 더한 것처럼 계산하고, '
+                '평론 점수(RT·Metacritic)는 리뷰 수를 몰라 75%만 반영합니다.\n'
+                '3. 보정한 점수를 평균합니다.\n'
+                '4. 출처가 1개면 최대 R, 2개면 최대 SR이고, SSR은 3개 이상일 때만 나옵니다.',
+                style: small,
               ),
-            const SizedBox(height: 8),
-            Text(
-              '있는 평점만 100점 만점으로 바꿔 같은 비중으로 평균합니다. '
-              'IMDb·TMDB는 ×10, Rotten Tomatoes는 %, Metacritic은 그대로입니다.',
-              style: theme.textTheme.bodySmall,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'SSR 85점 이상 · SR 75점 이상 · R 65점 이상 · N 65점 미만',
-              style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                'SSR 85점 이상 · SR 75점 이상 · R 65점 이상 · N 65점 미만',
+                style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
         ),
         actions: <Widget>[
           TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('확인')),

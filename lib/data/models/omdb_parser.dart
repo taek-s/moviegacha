@@ -6,6 +6,7 @@ List<RatingScore> parseOmdbRatings(Map<String, dynamic> json) {
     return const <RatingScore>[];
   }
   final ratings = <RatingScore>[];
+  final imdbVotes = parseVoteCount(json['imdbVotes']);
   final raw = json['Ratings'];
   if (raw is! List) {
     return ratings;
@@ -19,9 +20,23 @@ List<RatingScore> parseOmdbRatings(Map<String, dynamic> json) {
     if (source.isEmpty || value.isEmpty) {
       continue;
     }
-    ratings.add(RatingScore(source: omdbSourceLabel(source), value: value));
+    final label = omdbSourceLabel(source);
+    ratings.add(
+      RatingScore(source: label, value: value, votes: label == 'IMDb' ? imdbVotes : null),
+    );
   }
   return ratings;
+}
+
+/// OMDb의 "imdbVotes"("1,234,567" 또는 "N/A")를 정수로. 못 읽으면 null.
+int? parseVoteCount(Object? raw) {
+  if (raw is int) {
+    return raw;
+  }
+  if (raw is! String) {
+    return null;
+  }
+  return int.tryParse(raw.replaceAll(',', '').trim());
 }
 
 String omdbSourceLabel(String source) {

@@ -9,12 +9,19 @@ import '../../../app_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/grade_badge.dart';
+import '../../../core/catalog/record_labels.dart';
 import 'star_rating_picker.dart';
+import 'wishlist_tab.dart';
 import 'watched_sheet.dart';
 
-/// 이미 본 영화 아카이브. 별점별로 거르거나 묶어 보고, 날짜 또는 별점으로 정렬합니다.
+/// 내 영화: "봤어요"(별점과 함께 저장한 영화)와 "보고 싶어요"(위시리스트) 두 탭.
+///
+/// 봤어요 탭은 별점별로 거르거나 묶어 보고, 날짜 또는 별점으로 정렬합니다.
 class ArchiveView extends ConsumerStatefulWidget {
-  const ArchiveView({super.key});
+  const ArchiveView({super.key, this.initialTab = 0});
+
+  /// 0 = 봤어요, 1 = 보고 싶어요
+  final int initialTab;
 
   @override
   ConsumerState<ArchiveView> createState() => _ArchiveViewState();
@@ -27,66 +34,94 @@ class _ArchiveViewState extends ConsumerState<ArchiveView> {
   @override
   Widget build(BuildContext context) {
     final archive = ref.watch(archiveViewModelProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('내 아카이브')),
-      body: AppFrame(
-        child: archive.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (Object error, StackTrace stack) => Center(child: Text(messageOf(error))),
-          data: (List<ArchiveEntry> entries) {
-            if (entries.isEmpty) {
-              return const _EmptyArchive();
-            }
-            final counts = countByStars(entries);
-            final filter = counts.containsKey(_starFilter) ? _starFilter : null;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                SizedBox(
-                  height: 56,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    children: <Widget>[
-                      ChoiceChip(
-                        key: const Key('archive_filter_all'),
-                        label: Text('전체 ${entries.length}'),
-                        selected: filter == null,
-                        onSelected: (_) => setState(() => _starFilter = null),
-                      ),
-                      for (final entry in counts.entries) ...<Widget>[
-                        const SizedBox(width: 8),
-                        ChoiceChip(
-                          key: Key('archive_filter_${entry.key}'),
-                          label: Text('★ ${formatStars(entry.key)}  ${entry.value}'),
-                          selected: filter == entry.key,
-                          onSelected: (_) => setState(() => _starFilter = entry.key),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: SegmentedButton<ArchiveSort>(
-                    segments: <ButtonSegment<ArchiveSort>>[
-                      for (final sort in ArchiveSort.values)
-                        ButtonSegment<ArchiveSort>(
-                          value: sort,
-                          label: Text(sort.label, key: Key('archive_sort_${sort.name}')),
-                        ),
-                    ],
-                    selected: <ArchiveSort>{_sort},
-                    onSelectionChanged: (Set<ArchiveSort> value) =>
-                        setState(() => _sort = value.first),
-                  ),
-                ),
-                Expanded(child: _buildList(entries, filter)),
-              ],
-            );
-          },
+    final watchedCount = archive.asData?.value.length;
+    final wishCount = ref.watch(wishlistViewModelProvider).asData?.value.length;
+    return DefaultTabController(
+      length: 2,
+      initialIndex: widget.initialTab,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('내 영화'),
+          bottom: TabBar(
+            tabs: <Widget>[
+              Tab(
+                key: const Key('tab_watched'),
+                text: watchedCount == null ? watchedTabLabel : '$watchedTabLabel $watchedCount',
+              ),
+              Tab(
+                key: const Key('tab_wishlist'),
+                text: wishCount == null ? wishlistTabLabel : '$wishlistTabLabel $wishCount',
+              ),
+            ],
+          ),
+        ),
+        body: AppFrame(
+          child: TabBarView(
+            children: <Widget>[
+              _watchedTab(archive),
+              const WishlistTab(),
+            ],
+          ),
         ),
       ),
+    );
+  }
+
+  Widget _watchedTab(AsyncValue<List<ArchiveEntry>> archive) {
+    return archive.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (Object error, StackTrace stack) => Center(child: Text(messageOf(error))),
+      data: (List<ArchiveEntry> entries) {
+        if (entries.isEmpty) {
+          return const _EmptyArchive();
+        }
+        final counts = countByStars(entries);
+        final filter = counts.containsKey(_starFilter) ? _starFilter : null;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            SizedBox(
+              height: 56,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                children: <Widget>[
+                  ChoiceChip(
+                    key: const Key('archive_filter_all'),
+                    label: Text('전체 ${entries.length}'),
+                    selected: filter == null,
+                    onSelected: (_) => setState(() => _starFilter = null),
+                  ),
+                  for (final entry in counts.entries) ...<Widget>[
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      key: Key('archive_filter_${entry.key}'),
+                      label: Text('★ ${formatStars(entry.key)}  ${entry.value}'),
+                      selected: filter == entry.key,
+                      onSelected: (_) => setState(() => _starFilter = entry.key),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: SegmentedButton<ArchiveSort>(
+                segments: <ButtonSegment<ArchiveSort>>[
+                  for (final sort in ArchiveSort.values)
+                    ButtonSegment<ArchiveSort>(
+                      value: sort,
+                      label: Text(sort.label, key: Key('archive_sort_${sort.name}')),
+                    ),
+                ],
+                selected: <ArchiveSort>{_sort},
+                onSelectionChanged: (Set<ArchiveSort> value) => setState(() => _sort = value.first),
+              ),
+            ),
+            Expanded(child: _buildList(entries, filter)),
+          ],
+        );
+      },
     );
   }
 
@@ -284,10 +319,10 @@ class _EmptyArchive extends StatelessWidget {
           children: <Widget>[
             Icon(Icons.collections_bookmark_outlined, size: 48, color: theme.colorScheme.primary),
             const SizedBox(height: 16),
-            Text('아직 저장한 영화가 없어요', style: theme.textTheme.titleLarge),
+            Text('아직 평가한 영화가 없어요', style: theme.textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(
-              '뽑은 영화가 이미 본 영화라면 카드의 "이미 본 영화"를 눌러 내 별점과 함께 저장해 보세요.',
+              '본 영화가 나오면 카드의 "봤어요 · 평가하기"로 별점과 함께 남겨 보세요.',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

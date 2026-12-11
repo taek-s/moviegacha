@@ -260,7 +260,7 @@ void main() {
       await tester.pump();
     }
     expect(opened.map((Uri u) => u.host), <String>[
-      'search.naver.com',
+      'm.search.naver.com',
       'pedia.watcha.com',
       'cine21.com',
     ]);

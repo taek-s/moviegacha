@@ -143,7 +143,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
             ),
           IconButton(
             key: const Key('archive_button'),
-            tooltip: '내 아카이브',
+            tooltip: '내 영화 (봤어요 · 보고 싶어요)',
             onPressed: () {
               Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (BuildContext context) => const ArchiveView()),
@@ -349,6 +349,17 @@ class _ResultBody extends ConsumerWidget {
               controller: controller,
               bottomPadding: AppSpacing.fabClearance + bottomSafeInset(context),
               revealEnabled: revealEnabled,
+              wishlisted: ref.watch(wishlistedProvider(movie.id)),
+              onToggleWishlist: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final added = await ref.read(wishlistViewModelProvider.notifier).toggle(movie);
+                messenger.hideCurrentSnackBar();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(added ? '보고 싶어요에 담았어요.' : '보고 싶어요에서 뺐어요.'),
+                  ),
+                );
+              },
               onMarkWatched: () async {
                 final messenger = ScaffoldMessenger.of(context);
                 final result = await showWatchedSheet(
@@ -361,8 +372,10 @@ class _ResultBody extends ConsumerWidget {
                   case WatchedSave(:final stars, :final memo):
                     if (archived == null) {
                       await notifier.saveMovie(movie, stars: stars, memo: memo);
+                      // 본 영화는 "보고 싶어요"에서 뺍니다.
+                      await ref.read(wishlistViewModelProvider.notifier).remove(movie.id);
                       messenger.showSnackBar(
-                        const SnackBar(content: Text('아카이브에 저장했습니다.')),
+                        const SnackBar(content: Text('평가와 함께 "봤어요"에 저장했어요.')),
                       );
                     } else {
                       await notifier.updateEntry(archived, stars: stars, memo: memo);
