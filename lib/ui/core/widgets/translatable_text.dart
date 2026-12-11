@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/translation/translation_service.dart';
 import '../../app_providers.dart';
+import 'clamped_text.dart';
 
 /// 영어 글을 자동으로(설정에 따라) 한국어로 번역해 보여 주는 텍스트.
 ///
@@ -18,12 +19,16 @@ class TranslatableText extends ConsumerStatefulWidget {
     required this.section,
     this.style,
     this.translate = true,
+    this.collapsedLines,
   });
 
   final String text;
 
   /// false면 번역 대상에서 뺍니다(점수 문구처럼 번역할 필요가 없는 글).
   final bool translate;
+
+  /// 값이 있으면 그 줄 수까지만 보이고 "더보기"로 펼칩니다(줄거리).
+  final int? collapsedLines;
 
   /// 테스트와 접근성 키에 쓰는 구역 이름(overview, tagline, review_0 ...)
   final String section;
@@ -127,18 +132,14 @@ class _TranslatableTextState extends ConsumerState<TranslatableText> {
     final theme = Theme.of(context);
     final small = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     if (!_translatable) {
-      return Text(widget.text, style: widget.style);
+      return _body(widget.text, null);
     }
     final translated = _phase == _Phase.done ? _translated : null;
     final showing = _showTranslated && translated != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          showing ? translated : widget.text,
-          key: Key('${widget.section}_text'),
-          style: widget.style,
-        ),
+        _body(showing ? translated : widget.text, Key('${widget.section}_text')),
         const SizedBox(height: 2),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -181,6 +182,20 @@ class _TranslatableTextState extends ConsumerState<TranslatableText> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _body(String text, Key? key) {
+    final lines = widget.collapsedLines;
+    if (lines == null) {
+      return Text(text, key: key, style: widget.style);
+    }
+    return ClampedText(
+      text,
+      key: key,
+      style: widget.style,
+      collapsedLines: lines,
+      toggleKey: Key('${widget.section}_more'),
     );
   }
 

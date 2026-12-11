@@ -35,7 +35,10 @@ void main() {
     await tester.tap(find.byKey(const Key('recommend_button')));
     await tester.pumpAndSettle();
     expect(find.text('기생충'), findsWidgets);
-    expect(find.text('SSR  91.3'), findsOneWidget);
+    final badge = find.byKey(const Key('grade_badge'));
+    expect(badge, findsOneWidget);
+    expect(find.descendant(of: badge, matching: find.text('SSR')), findsOneWidget);
+    expect(find.descendant(of: badge, matching: find.text('91.3')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('grade_badge')));
     await tester.pumpAndSettle();
@@ -61,7 +64,7 @@ void main() {
     expect(saved.tier, 'SSR');
     expect(saved.score, 91.3);
     expect(find.byKey(const Key('my_stars')), findsOneWidget);
-    expect(find.text('내 별점 수정'), findsOneWidget);
+    expect(find.byKey(const Key('edit_stars_button')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('archive_button')));
     await tester.pumpAndSettle();

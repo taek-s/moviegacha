@@ -30,6 +30,8 @@ void main() {
           'title': '기생충',
           'original_title': '기생충',
           'overview': '',
+          'poster_path': '/poster.jpg',
+          'backdrop_path': '/back.jpg',
           'release_date': '2019-05-30',
           'runtime': 132,
           'vote_average': 8.5,
@@ -110,6 +112,8 @@ void main() {
     final detail = await repository.movieDetail(101);
 
     expect(detail.title, '기생충');
+    expect(detail.backdropUrl, endsWith('/w780/back.jpg'));
+    expect(detail.posterUrl, endsWith('/w500/poster.jpg'));
     expect(detail.overview, 'A family scheme.');
     expect(detail.tagline, 'Act like you own the place.');
     expect(detail.directors, <String>['봉준호']);

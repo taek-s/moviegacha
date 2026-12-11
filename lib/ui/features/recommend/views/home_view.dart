@@ -5,7 +5,13 @@ import '../../../../domain/models/genre.dart';
 import '../../../../domain/models/movie_filters.dart';
 import '../../../../domain/models/watch_provider.dart';
 import '../../../app_providers.dart';
+import '../../../../domain/grading/movie_grade.dart';
+import '../../../../domain/models/movie_detail.dart';
+import '../../../core/theme/app_text.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../core/widgets/app_frame.dart';
+import '../../../core/widgets/grade_badge.dart';
 import '../../about/views/about_view.dart';
 import '../../archive/views/archive_view.dart';
 import '../../archive/views/watched_sheet.dart';
@@ -14,9 +20,6 @@ import '../view_models/recommend_view_model.dart';
 import 'draw_button.dart';
 import 'filter_strip.dart';
 import 'movie_result_card.dart';
-
-/// 떠 있는 뽑기 버튼이 가리지 않도록 스크롤 내용 아래에 비워 두는 높이(버튼 56 + 위아래 여백).
-const double drawButtonClearance = 56 + 16 + 24;
 
 class HomeView extends ConsumerStatefulWidget {
   const HomeView({super.key});
@@ -28,6 +31,9 @@ class HomeView extends ConsumerStatefulWidget {
 class _HomeViewState extends ConsumerState<HomeView> {
   final ScrollController _scroll = ScrollController();
   bool _extended = true;
+
+  /// 카드 제목이 화면 위로 지나갔는지. 그러면 앱바 제목이 "영화 제목 + 등급 배지"로 바뀝니다.
+  bool _titleScrolledAway = false;
 
   /// 카드가 맨 위로 올라와 화면에 보이게 된 영화 id. 등급 연출은 이 id가 같아질 때 시작합니다.
   int? _revealedId;
@@ -65,6 +71,8 @@ class _HomeViewState extends ConsumerState<HomeView> {
     setState(() => _revealedId = id);
   }
 
+  static const double _titleScrollThreshold = 200;
+
   bool _onScroll(ScrollNotification notification) {
     if (notification.metrics.axis != Axis.vertical) {
       return false;
@@ -81,6 +89,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
     }
     if (notification.metrics.pixels <= 24) {
       extended = true;
+    }
+    final away = notification.metrics.pixels > _titleScrollThreshold;
+    if (away != _titleScrolledAway) {
+      setState(() => _titleScrolledAway = away);
     }
     if (extended != _extended) {
       setState(() => _extended = extended);
@@ -118,7 +130,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('무비가챠'),
+        title: _AppBarTitle(movie: _titleScrolledAway ? movie : null),
         actions: <Widget>[
           if (state.seenIds.isNotEmpty)
             IconButton(
@@ -197,27 +209,110 @@ class _HomeViewState extends ConsumerState<HomeView> {
               ),
             ),
             Expanded(
-              child: NotificationListener<ScrollNotification>(
-                onNotification: _onScroll,
-                child: KeyedSubtree(
-                  key: const Key('result_scroll_area'),
-                  child: _FadeSwap(
-                    changeId: movie?.id ?? state.status,
-                    child: _ResultBody(
-                      state: state,
-                      controller: _scroll,
-                      revealEnabled: movie != null && _revealedId == movie.id,
-                      onResetSeen: busy
-                          ? null
-                          : () => ref.read(recommendViewModelProvider.notifier).resetSeen(),
+              child: Stack(
+                children: <Widget>[
+                  Positioned.fill(
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: _onScroll,
+                      child: KeyedSubtree(
+                        key: const Key('result_scroll_area'),
+                        child: _FadeSwap(
+                          changeId: movie?.id ?? state.status,
+                          child: _ResultBody(
+                            state: state,
+                            controller: _scroll,
+                            revealEnabled: movie != null && _revealedId == movie.id,
+                            onResetSeen: busy
+                                ? null
+                                : () => ref.read(recommendViewModelProvider.notifier).resetSeen(),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  const _BottomScrim(),
+                ],
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// 뽑기 버튼 뒤를 덮는 하단 스크림. 글자가 버튼 밑을 지나갈 때 서서히 사라지게 합니다.
+class _BottomScrim extends StatelessWidget {
+  const _BottomScrim();
+
+  @override
+  Widget build(BuildContext context) {
+    final surface = Theme.of(context).scaffoldBackgroundColor;
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: AppSpacing.scrimHeight + bottomSafeInset(context),
+      child: IgnorePointer(
+        child: DecoratedBox(
+          key: const Key('bottom_scrim'),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: <Color>[
+                surface,
+                surface.withValues(alpha: 0.82),
+                surface.withValues(alpha: 0),
+              ],
+              stops: const <double>[0.08, 0.48, 1],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 앱바 제목: 평소엔 "무비가챠", 카드를 스크롤해 제목이 지나가면 "영화 제목 + 등급 배지(sm)".
+class _AppBarTitle extends StatelessWidget {
+  const _AppBarTitle({required this.movie});
+
+  final MovieDetail? movie;
+
+  @override
+  Widget build(BuildContext context) {
+    final current = movie;
+    final grade = current == null ? null : computeMovieGrade(current.ratings);
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 180),
+      child: current == null
+          ? const Align(
+              key: ValueKey<String>('app_title'),
+              alignment: Alignment.centerLeft,
+              child: Text('무비가챠'),
+            )
+          : Row(
+              key: const ValueKey<String>('movie_title_bar'),
+              children: <Widget>[
+                Flexible(
+                  child: Text(
+                    current.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.appBarTitle.copyWith(color: context.cs.onSurface),
+                  ),
+                ),
+                if (grade != null) ...<Widget>[
+                  const SizedBox(width: 8),
+                  GradeBadge.fromGrade(
+                    grade,
+                    key: const Key('appbar_grade_badge'),
+                    size: GradeBadgeSize.sm,
+                  ),
+                ],
+              ],
+            ),
     );
   }
 }
@@ -252,7 +347,7 @@ class _ResultBody extends ConsumerWidget {
               movie: movie,
               archived: archived,
               controller: controller,
-              bottomPadding: drawButtonClearance + bottomSafeInset(context),
+              bottomPadding: AppSpacing.fabClearance + bottomSafeInset(context),
               revealEnabled: revealEnabled,
               onMarkWatched: () async {
                 final messenger = ScaffoldMessenger.of(context);
@@ -331,7 +426,7 @@ class _MessageState extends StatelessWidget {
     return Center(
       key: key,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(32, 0, 32, drawButtonClearance + bottomSafeInset(context)),
+        padding: EdgeInsets.fromLTRB(32, 0, 32, AppSpacing.fabClearance + bottomSafeInset(context)),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[

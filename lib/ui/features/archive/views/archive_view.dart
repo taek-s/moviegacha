@@ -6,6 +6,7 @@ import '../../../../domain/grading/movie_grade.dart';
 import '../../../../domain/models/archive_entry.dart';
 import '../../../../domain/use_cases/archive_query.dart';
 import '../../../app_providers.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_frame.dart';
 import '../../../core/widgets/grade_badge.dart';
 import 'star_rating_picker.dart';
@@ -45,7 +46,7 @@ class _ArchiveViewState extends ConsumerState<ArchiveView> {
                   height: 56,
                   child: ListView(
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                     children: <Widget>[
                       ChoiceChip(
                         key: const Key('archive_filter_all'),
@@ -66,7 +67,7 @@ class _ArchiveViewState extends ConsumerState<ArchiveView> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: SegmentedButton<ArchiveSort>(
                     segments: <ButtonSegment<ArchiveSort>>[
                       for (final sort in ArchiveSort.values)
@@ -95,7 +96,7 @@ class _ArchiveViewState extends ConsumerState<ArchiveView> {
       for (final group in groupArchiveByStars(entries)) {
         children.add(
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Row(
               children: <Widget>[
                 StarRow(value: group.stars, size: 18),
@@ -140,6 +141,7 @@ class _ArchiveViewState extends ConsumerState<ArchiveView> {
   }
 }
 
+/// 아카이브 목록 항목: 포스터 + 제목 + 등급 배지(sm, 점수 포함) + ★ 별점 한 줄 + 메모.
 class _ArchiveTile extends StatelessWidget {
   const _ArchiveTile({required this.entry, required this.onTap});
 
@@ -148,64 +150,104 @@ class _ArchiveTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
     final tier = GradeTier.fromLabel(entry.tier);
     final poster = entry.posterUrl;
-    return ListTile(
-      key: Key('archive_entry_${entry.movieId}'),
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(6),
-        child: SizedBox(
-          width: 44,
-          height: 64,
-          child: poster == null
-              ? const _PosterIcon()
-              : Image.network(
-                  poster.replaceFirst('/w500/', '/w154/'),
-                  fit: BoxFit.cover,
-                  errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
-                      const _PosterIcon(),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenH, vertical: 4),
+      child: Material(
+        color: scheme.surfaceContainerLow,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.lgAll,
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        child: InkWell(
+          key: Key('archive_entry_${entry.movieId}'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                ClipRRect(
+                  borderRadius: AppRadius.smAll,
+                  child: SizedBox(
+                    width: 52,
+                    height: 78,
+                    child: poster == null
+                        ? const _PosterIcon()
+                        : Image.network(
+                            poster.replaceFirst('/w500/', '/w154/'),
+                            fit: BoxFit.cover,
+                            errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
+                                const _PosterIcon(),
+                          ),
+                  ),
                 ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              entry.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium,
+                            ),
+                          ),
+                          if (tier != null) ...<Widget>[
+                            const SizedBox(width: 8),
+                            GradeBadge(tier: tier, score: entry.score, size: GradeBadgeSize.sm),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: <Widget>[
+                          StarRow(value: entry.stars, size: 14),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              <String>[
+                                formatStars(entry.stars),
+                                if (entry.year != null) '${entry.year}',
+                                '${_date(entry.watchedAt)} 저장',
+                              ].join(' · '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (entry.memo.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            entry.memo,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.edit_outlined, size: 18, color: scheme.onSurfaceVariant),
+              ],
+            ),
+          ),
         ),
       ),
-      title: Row(
-        children: <Widget>[
-          Flexible(child: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-          if (tier != null) ...<Widget>[const SizedBox(width: 6), TierChip(tier: tier)],
-        ],
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          const SizedBox(height: 2),
-          Row(
-            children: <Widget>[
-              StarRow(value: entry.stars, size: 14),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  <String>[
-                    formatStars(entry.stars),
-                    if (entry.year != null) '${entry.year}',
-                    '${_date(entry.watchedAt)} 저장',
-                  ].join(' · '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall,
-                ),
-              ),
-            ],
-          ),
-          if (entry.memo.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(entry.memo, maxLines: 2, overflow: TextOverflow.ellipsis),
-            ),
-        ],
-      ),
-      trailing: const Icon(Icons.edit_outlined, size: 18),
     );
   }
 
@@ -222,7 +264,7 @@ class _PosterIcon extends StatelessWidget {
   Widget build(BuildContext context) {
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      child: const Icon(Icons.movie_outlined, size: 20),
+      child: const Icon(Icons.movie_outlined, size: 22),
     );
   }
 }

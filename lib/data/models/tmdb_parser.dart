@@ -158,6 +158,7 @@ TmdbMoviePayload parseMovie(Map<String, dynamic> json) {
     overview: readString(json['overview']),
     tagline: readString(json['tagline']),
     posterPath: _nullable(json['poster_path']),
+    backdropPath: _nullable(json['backdrop_path']),
     releaseDate: _nullable(json['release_date']),
     runtime: readInt(json['runtime']),
     genres: _genreNames(json['genres']),

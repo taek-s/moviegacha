@@ -84,6 +84,28 @@ OMDb 한도 등으로 TMDB만 있으면 TMDB 하나로 계산하고, 평점이 �
 
 [Hive CE](https://pub.dev/packages/hive_ce) 박스(`watched_archive_v1`)에 TMDB id, 한국어/원제, 포스터 주소, 연도, 내 별점, 메모, 저장 날짜, 종합 점수, 등급을 저장합니다. 서버로 보내지 않고 기기에만 있습니다. 앱을 지우면 함께 지워집니다.
 
+## 디자인 (v2: "심야 극장에서 뽑은 골든 티켓")
+
+디자인 시스템(`moviegacha-design` 명세)을 기존 구조에 맞춰 옮겼습니다. 다크가 기본이고 티켓 퍼포레이션/노치, 가챠 포일 카드 느낌을 냅니다.
+
+- **테마**: `lib/ui/core/theme/` — `app_tokens.dart`(4pt 간격, 반경, 그림자), `app_text.dart`(타이포), `app_colors.dart`(다크/라이트 ColorScheme), `theme_extensions.dart`(`GradeColors`·`RatingAccents`·`GachaFabColors` ThemeExtension), `app_theme.dart`(컴포넌트 테마). 등급은 도메인의 `GradeTier`에 그대로 붙입니다.
+- **다크 기본**: 정보 화면의 "화면"에서 다크 / 라이트 / 기기 설정을 고를 수 있고 기기에 저장됩니다(기본 다크).
+- **등급**: SSR/SR/R/N 배지(sm 24 · md 28 · lg 36, 같은 색 계열 1dp 밝은 테두리)와 등급별 카드 프레임·글로우. 등급 연출은 새 색으로 다시 맞췄습니다.
+- **결과 카드**: 히어로(TMDB backdrop, 없으면 포스터 블러, 그것도 없으면 그라데이션) + 겹친 포스터, 점선 티켓 구분선, 2×2 점수 타일(출처 색 막대), 5줄 줄거리 + "더보기", 액센트 막대 섹션 헤더. 외부 링크(국내 평점, OTT)만 아웃라인 버튼입니다.
+- **스크롤**: 아래 여백 112dp와 하단 스크림, 기존 "스크롤하면 뽑기 버튼 축소"와 `bottomSafeInset`은 그대로. 카드 제목이 화면 위로 지나가면 앱바가 "영화 제목 + 등급 배지"로 바뀝니다.
+- **뽑기 버튼**: 그라데이션 #4F46E5 → #7C3AED → #9333EA (기본 136×56, 뽑는 중 156×56, 축소 56×56).
+
+### 폰트와 라이선스
+
+- 화면 글꼴은 **Pretendard** 하나입니다(400/500/600/700, 원본 OTF 4개, `assets/fonts/`). 제목에도 Pretendard Bold를 씁니다. Gmarket Sans는 라이선스 근거가 약해 넣지 않았습니다.
+- Pretendard © 2021 Kil Hyung-jin, **SIL Open Font License 1.1** (https://github.com/orioncactus/pretendard). 라이선스 전문은 `assets/fonts/LICENSE-Pretendard.txt`에 있고, 앱 시작 때 `LicenseRegistry`에 올려 정보 화면의 "오픈소스 라이선스"에 나옵니다.
+- OFL의 Reserved Font Name 때문에 서브셋(수정본)은 이름을 바꿔야 하고, 임의의 영화 제목에 필요한 한글이 빠질 위험이 있어 원본 그대로 넣었습니다.
+
+### 알려진 차이
+
+- 필터 줄은 스크롤해도 사라지지 않고 항상 보입니다(명세의 floating 앱바 숨김은 넣지 않음).
+- 아카이브 화면은 명세에 화면 단위 설계가 없어서, 열린 질문의 권장안(등급 배지 sm + 제목 + ★ 별점 한 줄)을 따랐습니다.
+
 ## API 키와 프록시 서버
 
 앱에는 API 키가 들어가지 않습니다. 앱은 Cloudflare Workers에 올린 무비가챠 프록시(`worker/`)만 호출하고, TMDB 토큰과 OMDb 키는 Worker 비밀 값(secret)으로만 보관합니다. APK를 뜯어봐도 키는 나오지 않습니다.
@@ -196,6 +218,7 @@ flutter test
 - discover 쿼리 조합
 - 데모 카탈로그 필터
 - 메인 화면 위젯 테스트(목 데이터)
+- 디자인 시스템 스모크 테스트(다크/라이트), 등급 임계값, 배지 크기, 점수 그리드, 테마 설정, 폰트 라이선스 등록
 
 ## 구조
 

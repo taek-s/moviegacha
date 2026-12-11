@@ -1,83 +1,128 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../domain/grading/movie_grade.dart';
+import '../theme/app_text.dart';
+import '../theme/app_tokens.dart';
+import '../theme/theme_extensions.dart';
 
-/// 등급별 색.
-Color gradeColor(GradeTier tier) {
-  switch (tier) {
-    case GradeTier.ssr:
-      return const Color(0xFFF5B301);
-    case GradeTier.sr:
-      return const Color(0xFFA855F7);
-    case GradeTier.r:
-      return const Color(0xFF3B82F6);
-    case GradeTier.n:
-      return const Color(0xFF9CA3AF);
-  }
-}
+const List<FontFeature> tabularFigures = <FontFeature>[FontFeature.tabularFigures()];
 
-/// 결과 카드의 등급 배지. 누르면 점수 계산 방법을 보여 줍니다.
+enum GradeBadgeSize { sm, md, lg }
+
+/// 등급 배지. 등급별 포일 그라데이션 + 같은 계열의 밝은 1dp 테두리(검은 테두리 없음).
+///
+/// 크기: lg 36 · md 28 · sm 24. "등급 | 점수" 형태이고 [score]가 없으면 등급만 보입니다.
+/// [onTap]이 있으면 눌러서 점수 계산 방법을 볼 수 있습니다. SSR만 대각선 반짝임이 있습니다.
 class GradeBadge extends StatelessWidget {
-  const GradeBadge({super.key, required this.grade, this.compact = false});
+  const GradeBadge({
+    super.key,
+    required this.tier,
+    this.score,
+    this.size = GradeBadgeSize.md,
+    this.onTap,
+  });
 
-  final MovieGrade grade;
-  final bool compact;
+  /// [MovieGrade]에서 바로 만듭니다.
+  GradeBadge.fromGrade(
+    MovieGrade grade, {
+    super.key,
+    this.size = GradeBadgeSize.md,
+    this.onTap,
+  }) : tier = grade.tier,
+       score = grade.score;
+
+  final GradeTier tier;
+  final double? score;
+  final GradeBadgeSize size;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final color = gradeColor(grade.tier);
-    final label = compact ? grade.tier.label : '${grade.tier.label}  ${_score(grade.score)}';
-    return Semantics(
-      button: !compact,
-      label: '등급 ${grade.tier.label}, 종합 점수 ${_score(grade.score)}점',
-      child: Material(
-        color: color,
-        borderRadius: BorderRadius.circular(compact ? 8 : 12),
-        elevation: compact ? 0 : 3,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(compact ? 8 : 12),
-          onTap: compact ? null : () => showGradeExplanation(context, grade),
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: compact ? 6 : 12, vertical: compact ? 2 : 6),
-            child: Text(
-              label,
-              style: TextStyle(
-                color: grade.tier == GradeTier.ssr ? const Color(0xFF3B2600) : Colors.white,
-                fontWeight: FontWeight.w900,
-                fontSize: compact ? 12 : 16,
-                letterSpacing: 0.5,
+    final style = context.grades.of(tier);
+    final (double height, double fontSize, double padding) = switch (size) {
+      GradeBadgeSize.sm => (24.0, 11.0, 8.0),
+      GradeBadgeSize.md => (28.0, 12.5, 10.0),
+      GradeBadgeSize.lg => (36.0, 15.0, 12.0),
+    };
+    final textStyle = AppText.gradeBadge.copyWith(fontSize: fontSize, color: style.foreground);
+    final value = score;
+    Widget content = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(tier.label, style: textStyle),
+        if (value != null) ...<Widget>[
+          const SizedBox(width: 7),
+          Container(width: 1, height: 12, color: style.foreground.withValues(alpha: 0.35)),
+          const SizedBox(width: 7),
+          Text(
+            formatScore(value),
+            style: textStyle.copyWith(fontFeatures: tabularFigures),
+          ),
+        ],
+      ],
+    );
+    if (style.hasShine) {
+      content = Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          content,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: const Alignment(-0.6, -1),
+                    end: const Alignment(0.2, 1),
+                    colors: <Color>[
+                      Colors.transparent,
+                      Colors.white.withValues(alpha: 0.28),
+                      Colors.transparent,
+                    ],
+                    stops: const <double>[0.30, 0.45, 0.60],
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+        ],
+      );
+    }
+    final badge = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: style.gradient,
+        borderRadius: AppRadius.smAll,
+        border: Border.all(color: style.border),
+        boxShadow: AppElevation.badgeGlow(style),
       ),
-    );
-  }
-}
-
-/// 작은 등급 배지. 아카이브처럼 [MovieGrade] 없이 라벨만 있을 때.
-class TierChip extends StatelessWidget {
-  const TierChip({super.key, required this.tier});
-
-  final GradeTier tier;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(color: gradeColor(tier), borderRadius: BorderRadius.circular(8)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Text(
-          tier.label,
-          style: TextStyle(
-            color: tier == GradeTier.ssr ? const Color(0xFF3B2600) : Colors.white,
-            fontWeight: FontWeight.w900,
-            fontSize: 12,
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: padding),
+          child: ClipRRect(
+            borderRadius: AppRadius.smAll,
+            child: Center(widthFactor: 1, child: content),
           ),
         ),
       ),
     );
+    return Semantics(
+      button: onTap != null,
+      label: value == null ? '등급 ${tier.label}' : '등급 ${tier.label}, 종합 점수 ${formatScore(value)}점',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: onTap == null
+          ? badge
+          : GestureDetector(behavior: HitTestBehavior.opaque, onTap: onTap, child: badge),
+    );
   }
+}
+
+/// 87.0 → "87", 91.34 → "91.3"
+String formatScore(double value) {
+  final rounded = (value * 10).round() / 10;
+  return rounded == rounded.roundToDouble()
+      ? rounded.toInt().toString()
+      : rounded.toStringAsFixed(1);
 }
 
 Future<void> showGradeExplanation(BuildContext context, MovieGrade grade) {
@@ -87,7 +132,7 @@ Future<void> showGradeExplanation(BuildContext context, MovieGrade grade) {
       final theme = Theme.of(context);
       return AlertDialog(
         key: const Key('grade_explanation'),
-        title: Text('${grade.tier.label} 등급 · 종합 ${_score(grade.score)}점'),
+        title: Text('${grade.tier.label} 등급 · 종합 ${formatScore(grade.score)}점'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -95,7 +140,9 @@ Future<void> showGradeExplanation(BuildContext context, MovieGrade grade) {
             for (final component in grade.components)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Text('${component.source}  ${component.raw} → ${_score(component.score)}점'),
+                child: Text(
+                  '${component.source}  ${component.raw} → ${formatScore(component.score)}점',
+                ),
               ),
             const SizedBox(height: 8),
             Text(
@@ -116,11 +163,4 @@ Future<void> showGradeExplanation(BuildContext context, MovieGrade grade) {
       );
     },
   );
-}
-
-String _score(double value) {
-  final rounded = (value * 10).round() / 10;
-  return rounded == rounded.roundToDouble()
-      ? rounded.toInt().toString()
-      : rounded.toStringAsFixed(1);
 }

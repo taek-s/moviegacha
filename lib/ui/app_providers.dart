@@ -152,6 +152,20 @@ class AutoTranslateNotifier extends AsyncNotifier<bool> {
 final AsyncNotifierProvider<AutoTranslateNotifier, bool> autoTranslateProvider =
     AsyncNotifierProvider<AutoTranslateNotifier, bool>(AutoTranslateNotifier.new);
 
+/// 화면 테마 설정(기본 다크). 기기에 저장합니다.
+class ThemeChoiceNotifier extends AsyncNotifier<ThemeChoice> {
+  @override
+  Future<ThemeChoice> build() => ref.read(settingsRepositoryProvider).loadThemeChoice();
+
+  Future<void> set(ThemeChoice value) async {
+    state = AsyncData<ThemeChoice>(value);
+    await ref.read(settingsRepositoryProvider).saveThemeChoice(value);
+  }
+}
+
+final AsyncNotifierProvider<ThemeChoiceNotifier, ThemeChoice> themeChoiceProvider =
+    AsyncNotifierProvider<ThemeChoiceNotifier, ThemeChoice>(ThemeChoiceNotifier.new);
+
 /// 외부 앱 또는 브라우저로 주소를 엽니다. 테스트에서 바꿔 끼웁니다.
 final Provider<Future<bool> Function(Uri)> externalUrlLauncherProvider =
     Provider<Future<bool> Function(Uri)>((Ref ref) => openExternalUrl);

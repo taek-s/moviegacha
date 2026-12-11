@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/grading/movie_grade.dart';
-import '../../../core/widgets/grade_badge.dart';
+import '../../../core/theme/theme_extensions.dart';
 
 /// 등급에 따라 카드가 나타날 때의 연출.
 ///
@@ -116,7 +116,9 @@ class _GradeRevealState extends State<GradeReveal> with SingleTickerProviderStat
     if (tier == null || tier == GradeTier.n) {
       return widget.child;
     }
-    final color = gradeColor(tier);
+    final style = context.grades.of(tier);
+    // 파티클·빛줄기는 배지 테두리와 같은 밝은 계열, 글로우는 등급 글로우 색(테마 확장)을 씁니다.
+    final color = style.border;
     final radius = BorderRadius.circular(widget.borderRadius);
     final seed = widget.revealId.hashCode;
     return AnimatedBuilder(
@@ -127,7 +129,8 @@ class _GradeRevealState extends State<GradeReveal> with SingleTickerProviderStat
         final animating = _controller.isAnimating && !_reduceMotion;
         // 처음에 밝게 퍼졌다가 은은한 광채로 남습니다.
         final pulse = animating ? math.sin(t * math.pi) : 0.0;
-        final glow = tier == GradeTier.r ? 0.0 : 0.35 + 0.65 * pulse;
+        // 가만히 있을 때의 글로우는 GradeCardFrame이 그립니다. 여기서는 등장 순간의 번쩍임만 더합니다.
+        final glow = tier == GradeTier.r ? 0.0 : pulse;
         var dx = 0.0;
         if (tier == GradeTier.ssr && animating && t < 0.45) {
           final local = t / 0.45;
@@ -142,7 +145,9 @@ class _GradeRevealState extends State<GradeReveal> with SingleTickerProviderStat
                   ? null
                   : <BoxShadow>[
                       BoxShadow(
-                        color: color.withValues(alpha: 0.55 * glow),
+                        color: style.glow.withValues(
+                          alpha: (style.glow.a * 1.3 * glow).clamp(0.0, 0.7),
+                        ),
                         blurRadius: 10 + 26 * glow,
                         spreadRadius: 1 + 4 * glow,
                       ),

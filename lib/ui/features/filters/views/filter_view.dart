@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/error/app_exception.dart';
 import '../../../core/widgets/app_frame.dart';
+import '../../../core/widgets/section_header.dart';
 import '../../../../domain/models/movie_filters.dart';
 import '../../../../domain/models/person.dart';
 import '../../../../domain/models/watch_provider.dart';
@@ -27,16 +28,14 @@ class FilterView extends ConsumerWidget {
           data: (MovieFilters value) {
             return ListView(
               padding: EdgeInsets.fromLTRB(
-                20,
+                16,
                 12,
-                20,
+                16,
                 24 + bottomSafeInset(context),
               ),
               children: <Widget>[
                 _ProviderSection(selected: value.providerIds),
-                const SizedBox(height: 20),
-                Text('장르', style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 8),
+                const SectionHeader('장르'),
                 genres.when(
                   data: (items) => Wrap(
                     spacing: 8,
@@ -113,9 +112,7 @@ class FilterView extends ConsumerWidget {
                     ref.read(filterViewModelProvider.notifier).setCast(null);
                   },
                 ),
-                const SizedBox(height: 20),
-                Text('개봉 연도', style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 8),
+                const SectionHeader('개봉 연도'),
                 Row(
                   children: <Widget>[
                     Expanded(
@@ -139,11 +136,9 @@ class FilterView extends ConsumerWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
-                Text(
+                SectionHeader(
                   '러닝타임  ${runtimeFilterLabel(value.runtimeMin, value.runtimeMax)}',
                   key: const Key('runtime_label'),
-                  style: Theme.of(context).textTheme.titleSmall,
                 ),
                 RangeSlider(
                   key: const Key('runtime_slider'),
@@ -195,12 +190,10 @@ class FilterView extends ConsumerWidget {
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
                 ),
-                const SizedBox(height: 20),
-                Text(
+                SectionHeader(
                   value.minRating == null
                       ? '최소 평점  제한 없음'
                       : '최소 평점  ${value.minRating!.toStringAsFixed(1)}',
-                  style: Theme.of(context).textTheme.titleSmall,
                 ),
                 Slider(
                   value: (value.minRating ?? 0).clamp(0, 10).toDouble(),
@@ -212,9 +205,7 @@ class FilterView extends ConsumerWidget {
                     ref.read(filterViewModelProvider.notifier).setMinRating(next);
                   },
                 ),
-                const SizedBox(height: 8),
-                Text('최소 투표 수', style: Theme.of(context).textTheme.titleSmall),
-                const SizedBox(height: 8),
+                const SectionHeader('최소 투표 수'),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -245,7 +236,7 @@ class FilterView extends ConsumerWidget {
                   },
                 ),
                 const SizedBox(height: 12),
-                OutlinedButton(
+                FilledButton.tonal(
                   onPressed: () => ref.read(filterViewModelProvider.notifier).reset(),
                   child: const Text('필터 초기화'),
                 ),
@@ -363,7 +354,7 @@ class _ProviderSection extends ConsumerWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Expanded(child: Text('내 OTT', style: theme.textTheme.titleSmall)),
+            const Expanded(child: SectionHeader('내 OTT', topGap: 4, bottomGap: 4)),
             if (selected.isNotEmpty)
               TextButton(
                 key: const Key('provider_clear'),

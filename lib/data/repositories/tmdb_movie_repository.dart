@@ -119,6 +119,7 @@ class TmdbMovieRepository implements MovieRepository {
       title: title,
       originalTitle: original.isEmpty ? title : original,
       posterUrl: tmdbImageUrl(payload.posterPath, size: 'w500'),
+      backdropUrl: tmdbImageUrl(payload.backdropPath, size: 'w780'),
       year: yearFromReleaseDate(payload.releaseDate),
       runtimeMinutes: payload.runtime,
       genres: payload.genres,

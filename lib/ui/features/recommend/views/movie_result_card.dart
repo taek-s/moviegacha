@@ -1,22 +1,34 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/grading/movie_grade.dart';
-import '../../../../domain/models/archive_entry.dart';
 import '../../../../domain/links/korean_rating_links.dart';
+import '../../../../domain/models/archive_entry.dart';
 import '../../../../domain/models/movie_detail.dart';
 import '../../../../domain/use_cases/archive_query.dart';
 import '../../../../domain/watch/watch_link_resolver.dart';
-import '../../../core/catalog/filter_options.dart';
 import '../../../app_providers.dart';
+import '../../../core/catalog/filter_options.dart';
+import '../../../core/theme/app_text.dart';
 import '../../../core/theme/app_theme.dart';
-import '../../../core/widgets/translatable_text.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/theme/theme_extensions.dart';
 import '../../../core/watch/external_watch_opener.dart';
 import '../../../core/widgets/grade_badge.dart';
+import '../../../core/widgets/grade_card_frame.dart';
+import '../../../core/widgets/info_chip.dart';
 import '../../../core/widgets/justwatch_attribution.dart';
+import '../../../core/widgets/score_tile.dart';
+import '../../../core/widgets/section_header.dart';
+import '../../../core/widgets/translatable_text.dart';
 import '../../archive/views/star_rating_picker.dart';
 import 'grade_reveal.dart';
 
+/// 뽑힌 영화 한 장. 위에서 아래로: 히어로(백드롭 + 등급 배지) · 포스터와 제목 · 티켓 절취선 ·
+/// 국가/장르/감독/출연 · 줄거리(5줄) · 2×2 평점 · 평론 한줄 · 리뷰 · 국내 링크 · 어디서 볼까.
 class MovieResultCard extends StatelessWidget {
   const MovieResultCard({
     super.key,
@@ -24,7 +36,7 @@ class MovieResultCard extends StatelessWidget {
     this.archived,
     this.onMarkWatched,
     this.controller,
-    this.bottomPadding = 12,
+    this.bottomPadding = AppSpacing.fabClearance,
     this.revealEnabled = true,
   });
 
@@ -33,7 +45,7 @@ class MovieResultCard extends StatelessWidget {
   /// 아카이브에 이미 있으면 내 별점을 보여 줍니다.
   final ArchiveEntry? archived;
 
-  /// "이미 본 영화" 또는 "내 별점 수정"
+  /// "이미 본 영화" 스위치 또는 "내 별점 수정"
   final VoidCallback? onMarkWatched;
 
   /// 홈 화면이 "뽑으면 맨 위로" 스크롤하려고 넘기는 컨트롤러
@@ -47,265 +59,177 @@ class MovieResultCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final meta = <String>[
-      if (movie.year != null) '${movie.year}',
-      formatRuntime(movie.runtimeMinutes),
-    ];
-    final place = <String>[
-      labelFor(originCountries, movie.originCountryCode),
-      labelFor(originalLanguages, movie.originalLanguageCode),
-    ].where((String value) => value.isNotEmpty).toList();
-
-    final opener = externalWatchOpener();
     final grade = computeMovieGrade(movie.ratings);
-    final mine = archived;
-    final borderColor = grade == null || grade.tier == GradeTier.n
-        ? AppTheme.emerald
-        : gradeColor(grade.tier);
+    final style = context.grades.of(grade?.tier ?? GradeTier.n);
     return ListView(
       controller: controller,
-      padding: EdgeInsets.fromLTRB(20, 12, 20, bottomPadding),
+      padding: EdgeInsets.fromLTRB(AppSpacing.screenH, 12, AppSpacing.screenH, bottomPadding),
       children: <Widget>[
         GradeReveal(
           tier: grade?.tier,
           revealId: movie.id,
           enabled: revealEnabled,
-          borderRadius: 24,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOut,
-            decoration: BoxDecoration(
+          borderRadius: AppRadius.xl + style.frameWidth,
+          child: GradeCardFrame(
+            tier: grade?.tier,
+            child: ColoredBox(
               color: AppTheme.cardColor(context),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: borderColor,
-                width: grade?.tier == GradeTier.ssr ? 2.5 : 1.5,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  _HeroHeader(
+                    movie: movie,
+                    grade: grade,
+                    archived: archived,
+                    onMarkWatched: onMarkWatched,
+                  ),
+                  const _TicketDivider(),
+                  _CardDetails(movie: movie, grade: grade),
+                ],
               ),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── 히어로 + 포스터/제목 헤더 ────────────────────────────────
+
+class _HeroHeader extends StatelessWidget {
+  const _HeroHeader({
+    required this.movie,
+    required this.grade,
+    required this.archived,
+    required this.onMarkWatched,
+  });
+
+  final MovieDetail movie;
+  final MovieGrade? grade;
+  final ArchiveEntry? archived;
+  final VoidCallback? onMarkWatched;
+
+  static const double heroHeight = 176;
+  static const double posterOverlap = 64;
+  static const double posterWidth = 108;
+  static const double posterHeight = 162;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.cs;
+    final mine = archived;
+    final meta = <String>[
+      if (movie.year != null) '${movie.year}',
+      formatRuntime(movie.runtimeMinutes),
+    ].where((String value) => value.isNotEmpty).join(' · ');
+    return Stack(
+      children: <Widget>[
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: heroHeight,
+          child: _Hero(movie: movie, tier: grade?.tier),
+        ),
+        if (grade != null)
+          Positioned(
+            left: 12,
+            top: 12,
+            child: GradeBadge.fromGrade(
+              grade!,
+              key: const Key('grade_badge'),
+              size: GradeBadgeSize.md,
+              onTap: () => showGradeExplanation(context, grade!),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: heroHeight - posterOverlap),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.cardPad),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: <Widget>[
-                Stack(
-                  children: <Widget>[
-                    _Poster(url: movie.posterUrl, title: movie.title),
-                    if (grade != null)
-                      Positioned(
-                        left: 12,
-                        top: 12,
-                        child: GradeBadge(key: const Key('grade_badge'), grade: grade),
-                      ),
-                  ],
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                _Poster(url: movie.posterUrl, title: movie.title),
+                const SizedBox(width: 14),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
                       Text(
                         movie.title,
                         key: const Key('movie_title'),
-                        style: theme.textTheme.headlineSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.cardTitle.copyWith(color: scheme.onSurface),
                       ),
                       if (movie.originalTitle.isNotEmpty &&
                           movie.originalTitle != movie.title) ...<Widget>[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(
                           movie.originalTitle,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.originalTitle.copyWith(color: scheme.onSurfaceVariant),
                         ),
                       ],
-                      const SizedBox(height: 8),
-                      Text(meta.join(' · '), style: theme.textTheme.bodyMedium),
-                      if (mine != null) ...<Widget>[
+                      if (meta.isNotEmpty) ...<Widget>[
+                        const SizedBox(height: 6),
+                        Row(
+                          children: <Widget>[
+                            Icon(Icons.schedule, size: 15, color: scheme.onSurfaceVariant),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                meta,
+                                style: AppText.meta.copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (onMarkWatched != null) ...<Widget>[
                         const SizedBox(height: 8),
+                        _WatchedToggle(watched: mine != null, onTap: onMarkWatched!),
+                      ],
+                      if (mine != null) ...<Widget>[
+                        const SizedBox(height: 4),
                         Row(
                           key: const Key('my_stars'),
                           children: <Widget>[
-                            Text('내 별점', style: theme.textTheme.labelLarge),
-                            const SizedBox(width: 8),
-                            StarRow(value: mine.stars, size: 20),
+                            StarRow(value: mine.stars, size: 16),
                             const SizedBox(width: 6),
-                            Text(formatStars(mine.stars), style: theme.textTheme.labelLarge),
+                            Text(
+                              formatStars(mine.stars),
+                              style: AppText.meta.copyWith(
+                                color: scheme.onSurface,
+                                fontFeatures: tabularFigures,
+                              ),
+                            ),
+                            const Spacer(),
                           ],
                         ),
                         if (mine.memo.isNotEmpty)
                           Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text('“${mine.memo}”', style: theme.textTheme.bodyMedium),
-                          ),
-                      ],
-                      if (onMarkWatched != null) ...<Widget>[
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: OutlinedButton.icon(
-                            key: const Key('mark_watched_button'),
-                            onPressed: onMarkWatched,
-                            icon: Icon(
-                              mine == null ? Icons.check_circle_outline : Icons.star_rate_rounded,
-                            ),
-                            label: Text(mine == null ? '이미 본 영화' : '내 별점 수정'),
-                          ),
-                        ),
-                      ],
-                      if (place.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 4),
-                        Text(
-                          place.join(' / '),
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                      if (movie.genres.isNotEmpty) ...<Widget>[
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: <Widget>[
-                            for (final genre in movie.genres) Chip(label: Text(genre)),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 16),
-                      _Line(
-                        label: '감독',
-                        value: movie.directors.isEmpty ? '정보 없음' : movie.directors.join(', '),
-                      ),
-                      const SizedBox(height: 8),
-                      _Line(label: '출연', value: _castLine(movie.cast)),
-                      const SizedBox(height: 16),
-                      if (movie.tagline.isNotEmpty) ...<Widget>[
-                        TranslatableText(
-                          text: movie.tagline,
-                          section: 'tagline',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontStyle: FontStyle.italic,
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      TranslatableText(
-                        text: movie.overview,
-                        section: 'overview',
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      const SizedBox(height: 20),
-                      const _SectionTitle('평점'),
-                      const SizedBox(height: 8),
-                      if (movie.ratings.isEmpty)
-                        const Text('평점 정보가 없습니다.')
-                      else
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: <Widget>[
-                            for (final rating in movie.ratings)
-                              _ScoreChip(source: rating.source, value: rating.value),
-                          ],
-                        ),
-                      if (movie.omdbQuotaExceeded)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                            'OMDb 일일 한도에 도달했습니다. 저장된 점수가 없으면 TMDB 평점만 보여 줍니다.',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              '“${mine.memo}”',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.meta.copyWith(color: scheme.onSurfaceVariant),
                             ),
                           ),
-                        ),
-                      const SizedBox(height: 20),
-                      const _SectionTitle('평론 한줄'),
-                      const SizedBox(height: 8),
-                      if (movie.criticQuotes.isEmpty)
-                        Text(
-                          '표시할 한줄평이 없습니다.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        )
-                      else
-                        for (var i = 0; i < movie.criticQuotes.length; i++) ...<Widget>[
-                          _QuoteTile(quote: movie.criticQuotes[i], index: i),
-                          const SizedBox(height: 8),
-                        ],
-                      const SizedBox(height: 12),
-                      const _SectionTitle('사용자 리뷰'),
-                      const SizedBox(height: 8),
-                      if (movie.reviews.isEmpty)
-                        Text(
-                          '등록된 리뷰가 없습니다.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        )
-                      else
-                        _ReviewList(key: ValueKey<int>(movie.id), reviews: movie.reviews),
-                      const SizedBox(height: 12),
-                      const _SectionTitle('국내 평점·평론'),
-                      const SizedBox(height: 4),
-                      Text(
-                        '점수를 앱으로 가져오지 않고, 각 사이트의 검색 결과를 엽니다.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      _KoreanRatingSection(movie: movie),
-                      const SizedBox(height: 12),
-                      const _SectionTitle('어디서 볼까'),
-                      const SizedBox(height: 8),
-                      _WatchGroup(
-                        title: '스트리밍',
-                        offers: movie.flatrate,
-                        movieTitle: movie.title,
-                        tmdbWatchLink: movie.justWatchLink,
-                        opener: opener,
-                      ),
-                      _WatchGroup(
-                        title: '대여',
-                        offers: movie.rent,
-                        movieTitle: movie.title,
-                        tmdbWatchLink: movie.justWatchLink,
-                        opener: opener,
-                      ),
-                      _WatchGroup(
-                        title: '구매',
-                        offers: movie.buy,
-                        movieTitle: movie.title,
-                        tmdbWatchLink: movie.justWatchLink,
-                        opener: opener,
-                      ),
-                      if (movie.flatrate.isEmpty && movie.rent.isEmpty && movie.buy.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            '한국에서 제공 중인 정보를 찾지 못했습니다.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                        if (onMarkWatched != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton(
+                              key: const Key('edit_stars_button'),
+                              onPressed: onMarkWatched,
+                              child: const Text('내 별점 수정'),
                             ),
                           ),
-                        ),
-                      if (movie.justWatchLink != null)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: TextButton(
-                            key: const Key('tmdb_watch_link'),
-                            onPressed: () => _openTmdb(context, opener, movie.justWatchLink),
-                            child: const Text('TMDB/JustWatch에서 보기'),
-                          ),
-                        ),
-                      JustWatchAttribution(
-                        key: const Key('justwatch_attribution'),
-                        link: movie.justWatchLink,
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -316,20 +240,79 @@ class MovieResultCard extends StatelessWidget {
       ],
     );
   }
+}
 
-  String _castLine(List<CastMember> cast) {
-    if (cast.isEmpty) {
-      return '정보 없음';
+/// 히어로: TMDB 백드롭 → 없으면 흐린 포스터 → 없으면 그라데이션. 아래 90dp는 카드 면 색으로 사라지고,
+/// 왼쪽 위에서 등급 색 빛이 퍼집니다.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.movie, required this.tier});
+
+  final MovieDetail movie;
+  final GradeTier? tier;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = context.grades.of(tier ?? GradeTier.n);
+    final card = AppTheme.cardColor(context);
+    final scheme = context.cs;
+    final fallback = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[scheme.primaryContainer, scheme.surfaceContainerHigh],
+        ),
+      ),
+    );
+    final backdrop = movie.backdropUrl;
+    final poster = movie.posterUrl;
+    Widget image = fallback;
+    if (backdrop != null) {
+      image = Image.network(
+        backdrop,
+        fit: BoxFit.cover,
+        errorBuilder: (BuildContext context, Object error, StackTrace? stack) => fallback,
+      );
+    } else if (poster != null) {
+      image = ImageFiltered(
+        imageFilter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: Image.network(
+          poster,
+          fit: BoxFit.cover,
+          errorBuilder: (BuildContext context, Object error, StackTrace? stack) => fallback,
+        ),
+      );
     }
-    return cast
-        .map((CastMember member) {
-          final character = member.character;
-          if (character == null || character.isEmpty) {
-            return member.name;
-          }
-          return '${member.name} ($character)';
-        })
-        .join(', ');
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          image,
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(-0.8, -0.9),
+                radius: 1.1,
+                colors: <Color>[
+                  style.glow.withValues(alpha: style.glow.a * 0.55 + style.tint.a),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: <Color>[Colors.transparent, card],
+                stops: const <double>[0.48, 1],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -341,29 +324,38 @@ class _Poster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final placeholder = _PosterFallback(title: title);
+    final fallback = _PosterFallback(title: title);
     final imageUrl = url;
-    if (imageUrl == null) {
-      return placeholder;
-    }
-    return SizedBox(
-      height: 280,
-      width: double.infinity,
-      child: Image.network(
-        imageUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
-          return placeholder;
-        },
-        loadingBuilder: (BuildContext context, Widget child, ImageChunkEvent? progress) {
-          if (progress == null) {
-            return child;
-          }
-          return const ColoredBox(
-            color: AppTheme.zinc900,
-            child: Center(child: CircularProgressIndicator()),
-          );
-        },
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.mdAll,
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(color: Color(0x73000000), blurRadius: 20, offset: Offset(0, 8)),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md - 1)),
+        child: SizedBox(
+          width: _HeroHeader.posterWidth,
+          height: _HeroHeader.posterHeight,
+          child: imageUrl == null
+              ? fallback
+              : Image.network(
+                  imageUrl,
+                  fit: BoxFit.cover,
+                  errorBuilder: (BuildContext context, Object error, StackTrace? stack) => fallback,
+                  loadingBuilder: (BuildContext context, Widget child, ImageChunkEvent? progress) {
+                    if (progress == null) {
+                      return child;
+                    }
+                    return ColoredBox(
+                      color: context.cs.surfaceContainerHighest,
+                      child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                    );
+                  },
+                ),
+        ),
       ),
     );
   }
@@ -376,27 +368,28 @@ class _PosterFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 280,
-      alignment: Alignment.center,
-      decoration: const BoxDecoration(
+    final scheme = context.cs;
+    return DecoratedBox(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: <Color>[Color(0xFF312E81), AppTheme.zinc900],
+          colors: <Color>[scheme.primaryContainer, scheme.surfaceContainerHighest],
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.all(8),
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            const Icon(Icons.movie_outlined, size: 42, color: Colors.white70),
-            const SizedBox(height: 12),
+            Icon(Icons.movie_outlined, size: 32, color: scheme.onPrimaryContainer),
+            const SizedBox(height: 8),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.white),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: AppText.originalTitle.copyWith(color: scheme.onPrimaryContainer),
             ),
           ],
         ),
@@ -405,89 +398,310 @@ class _PosterFallback extends StatelessWidget {
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+/// "이미 본 영화" 스위치 행. 누르면 별점 시트가 열립니다(저장/수정/삭제는 시트에서).
+class _WatchedToggle extends StatelessWidget {
+  const _WatchedToggle({required this.watched, required this.onTap});
 
-  final String text;
+  final bool watched;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+    final scheme = context.cs;
+    return Semantics(
+      container: true,
+      button: true,
+      toggled: watched,
+      label: '이미 본 영화',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        key: const Key('mark_watched_button'),
+        borderRadius: AppRadius.smAll,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SizedBox(
+                width: 40,
+                height: 24,
+                child: FittedBox(
+                  child: IgnorePointer(
+                    child: Switch(
+                      value: watched,
+                      onChanged: (_) {},
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '이미 본 영화',
+                style: AppText.meta.copyWith(fontSize: 13, color: scheme.onSurface),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
 
-class _Line extends StatelessWidget {
-  const _Line({required this.label, required this.value});
+// ── 티켓 절취선 ──────────────────────────────────────────────
 
-  final String label;
-  final String value;
+/// 헤더와 상세 정보를 나누는 점선 1.5dp와 양쪽 가장자리의 반원 홈.
+class _TicketDivider extends StatelessWidget {
+  const _TicketDivider();
 
   @override
   Widget build(BuildContext context) {
-    return Text.rich(
-      TextSpan(
-        children: <InlineSpan>[
-          TextSpan(
-            text: '$label  ',
-            style: const TextStyle(fontWeight: FontWeight.w700),
+    final scheme = context.cs;
+    final background = Theme.of(context).scaffoldBackgroundColor;
+    return SizedBox(
+      key: const Key('ticket_divider'),
+      height: 20,
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: CustomPaint(painter: _DashedLinePainter(color: scheme.outlineVariant)),
           ),
-          TextSpan(text: value),
+          Positioned(left: -8, top: 2, child: _Notch(color: background)),
+          Positioned(right: -8, top: 2, child: _Notch(color: background)),
         ],
       ),
     );
   }
 }
 
-class _ScoreChip extends StatelessWidget {
-  const _ScoreChip({required this.source, required this.value});
+class _Notch extends StatelessWidget {
+  const _Notch({required this.color});
 
-  final String source;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 16,
+      height: 16,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+    );
+  }
+}
+
+class _DashedLinePainter extends CustomPainter {
+  const _DashedLinePainter({required this.color});
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    final y = size.height / 2;
+    var x = 14.0;
+    while (x < size.width - 14) {
+      canvas.drawLine(Offset(x, y), Offset(math.min(x + 6, size.width - 14), y), paint);
+      x += 11;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedLinePainter oldDelegate) => oldDelegate.color != color;
+}
+
+// ── 상세 정보 ────────────────────────────────────────────────
+
+class _CardDetails extends StatelessWidget {
+  const _CardDetails({required this.movie, required this.grade});
+
+  final MovieDetail movie;
+  final MovieGrade? grade;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = context.cs;
+    final place = <String>[
+      labelFor(originCountries, movie.originCountryCode),
+      labelFor(originalLanguages, movie.originalLanguageCode),
+    ].where((String value) => value.isNotEmpty).toList();
+    final cast = movie.cast.take(5).map((CastMember member) => member.name).join(', ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.cardPad, 0, AppSpacing.cardPad, AppSpacing.x5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (place.isNotEmpty)
+            Row(
+              children: <Widget>[
+                Icon(Icons.public, size: 15, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    place.join(' · '),
+                    style: AppText.meta.copyWith(color: scheme.onSurfaceVariant),
+                  ),
+                ),
+              ],
+            ),
+          if (movie.genres.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 8,
+              children: <Widget>[for (final genre in movie.genres) InfoChip(genre)],
+            ),
+          ],
+          const SizedBox(height: 16),
+          _KeyValue(
+            label: '감독',
+            value: movie.directors.isEmpty ? '정보 없음' : movie.directors.join(', '),
+          ),
+          const SizedBox(height: 8),
+          _KeyValue(label: '출연', value: cast.isEmpty ? '정보 없음' : cast),
+          if (movie.tagline.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 16),
+            TranslatableText(
+              text: movie.tagline,
+              section: 'tagline',
+              style: AppText.quote.copyWith(
+                fontStyle: FontStyle.italic,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SectionHeader('줄거리'),
+          TranslatableText(
+            text: movie.overview,
+            section: 'overview',
+            collapsedLines: 5,
+            style: AppText.synopsis.copyWith(color: scheme.onSurface),
+          ),
+          const SectionHeader('평점'),
+          if (movie.ratings.isEmpty)
+            Text(
+              '평점 정보가 없습니다.',
+              style: AppText.meta.copyWith(color: scheme.onSurfaceVariant),
+            )
+          else
+            ScoreGrid(ratings: movie.ratings),
+          if (movie.omdbQuotaExceeded)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'OMDb 일일 한도에 도달했습니다. 저장된 점수가 없으면 TMDB 평점만 보여 줍니다.',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+          if (movie.criticQuotes.isEmpty)
+            Text(
+              '표시할 한줄평이 없습니다.',
+              style: AppText.meta.copyWith(color: scheme.onSurfaceVariant),
+            )
+          else
+            for (var i = 0; i < movie.criticQuotes.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(height: 12),
+              _QuoteTile(quote: movie.criticQuotes[i], index: i, tier: grade?.tier),
+            ],
+          const SectionHeader('리뷰'),
+          if (movie.reviews.isEmpty)
+            Text(
+              '등록된 리뷰가 없습니다.',
+              style: AppText.meta.copyWith(color: scheme.onSurfaceVariant),
+            )
+          else
+            _ReviewList(key: ValueKey<int>(movie.id), reviews: movie.reviews),
+          const SectionHeader('국내 평점·평론'),
+          _KoreanRatingSection(movie: movie),
+          _WatchSection(movie: movie),
+        ],
+      ),
+    );
+  }
+}
+
+class _KeyValue extends StatelessWidget {
+  const _KeyValue({required this.label, required this.value});
+
+  final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return Chip(label: Text('$source $value'));
+    final scheme = context.cs;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        SizedBox(
+          width: 36,
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.5,
+            ),
+          ),
+        ),
+        Expanded(child: Text(value, style: Theme.of(context).textTheme.bodyMedium)),
+      ],
+    );
   }
 }
 
+/// 평론 한줄: 왼쪽 2dp 막대(등급 포인트 색) + 본문 + 출처. 따옴표 아이콘은 쓰지 않습니다.
 class _QuoteTile extends StatelessWidget {
-  const _QuoteTile({required this.quote, required this.index});
+  const _QuoteTile({required this.quote, required this.index, required this.tier});
 
   final CriticQuote quote;
   final int index;
+  final GradeTier? tier;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = context.cs;
     final author = quote.author;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              author == null || author.isEmpty ? quote.source : '${quote.source} · $author',
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+    final accent = tier == null || tier == GradeTier.n
+        ? scheme.primary
+        : context.grades.of(tier!).accent;
+    final source = author == null || author.isEmpty ? quote.source : '${quote.source} · $author';
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Container(
+            width: 2,
+            decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(1)),
+          ),
+          const SizedBox(width: AppSpacing.x3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                // 점수 문구("Metacritic 96/100")는 번역하지 않고, 리뷰 발췌 같은 영어 문장만 번역합니다.
+                TranslatableText(
+                  text: quote.text,
+                  section: 'quote_$index',
+                  translate: quote.source != 'Metacritic',
+                  style: AppText.quote.copyWith(color: scheme.onSurface),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '평론 한줄 · $source',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
-            // 점수 문구("Metacritic 96/100")는 번역하지 않고, 리뷰 발췌 같은 영어 문장만 번역합니다.
-            TranslatableText(
-              text: quote.text,
-              section: 'quote_$index',
-              translate: quote.source != 'Metacritic',
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -516,8 +730,8 @@ class _ReviewListState extends State<_ReviewList> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         for (var i = 0; i < visible.length; i++) ...<Widget>[
+          if (i > 0) const Divider(height: 25),
           _ReviewTile(review: visible[i], index: i),
-          const SizedBox(height: 8),
         ],
         if (!_expanded && reviews.length > _initialCount)
           TextButton(
@@ -542,23 +756,44 @@ class _KoreanRatingSection extends ConsumerWidget {
       originalTitle: movie.originalTitle,
       year: movie.year,
     );
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    final scheme = context.cs;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        for (final link in links)
-          OutlinedButton.icon(
-            key: Key('kr_link_${link.id}'),
-            onPressed: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              final opened = await ref.read(externalUrlLauncherProvider)(link.uri);
-              if (!opened) {
-                messenger.showSnackBar(const SnackBar(content: Text('링크를 열지 못했습니다.')));
-              }
-            },
-            icon: const Icon(Icons.open_in_new, size: 16),
-            label: Text(link.label),
+        Row(
+          children: <Widget>[
+            for (var i = 0; i < links.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: AppSpacing.x2),
+              Expanded(
+                child: Semantics(
+                  label: '${links[i].label}에서 검색 결과 열기',
+                  excludeSemantics: true,
+                  child: OutlinedButton.icon(
+                    key: Key('kr_link_${links[i].id}'),
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final opened = await ref.read(externalUrlLauncherProvider)(links[i].uri);
+                      if (!opened) {
+                        messenger.showSnackBar(const SnackBar(content: Text('링크를 열지 못했습니다.')));
+                      }
+                    },
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.open_in_new),
+                    label: Text(links[i].label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '점수를 앱으로 가져오지 않고, 누르면 검색 결과가 브라우저에서 열려요.',
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontSize: 11.5,
+            color: scheme.onSurfaceVariant,
           ),
+        ),
       ],
     );
   }
@@ -572,30 +807,167 @@ class _ReviewTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = context.cs;
     final rating = review.rating;
     final content = review.content.length > 400
         ? '${review.content.substring(0, 400).trim()}…'
         : review.content;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final initial = review.author.isEmpty ? '?' : String.fromCharCode(review.author.runes.first);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
           children: <Widget>[
-            Text(
-              rating == null ? review.author : '${review.author}  ${rating.toStringAsFixed(1)}',
-              style: theme.textTheme.titleSmall,
+            CircleAvatar(
+              radius: 16,
+              backgroundColor: scheme.primaryContainer,
+              child: Text(
+                initial.toUpperCase(),
+                style: AppText.meta.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
             ),
-            const SizedBox(height: 6),
-            TranslatableText(text: content, section: 'review_$index'),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    review.author,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.meta.copyWith(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  if (rating != null)
+                    Semantics(
+                      label: '별점 ${rating.toStringAsFixed(1)} / 10',
+                      excludeSemantics: true,
+                      // TMDB 리뷰 점수는 10점 만점이라 별 5개로 바꿔서 보여 줍니다.
+                      child: StarRow(value: (rating / 2).clamp(0, 5).toDouble(), size: 13),
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        TranslatableText(
+          text: content,
+          section: 'review_$index',
+          style: AppText.reviewBody.copyWith(color: scheme.onSurface),
+        ),
+      ],
+    );
+  }
+}
+
+// ── 어디서 볼까 ──────────────────────────────────────────────
+
+class _OfferEntry {
+  const _OfferEntry(this.offer, this.mine);
+
+  final WatchOffer offer;
+  final bool mine;
+
+  String get typeLabel => switch (offer.type) {
+    WatchOfferType.flatrate => '구독',
+    WatchOfferType.rent => '대여',
+    WatchOfferType.buy => '구매',
+  };
+}
+
+class _WatchSection extends ConsumerStatefulWidget {
+  const _WatchSection({required this.movie});
+
+  final MovieDetail movie;
+
+  @override
+  ConsumerState<_WatchSection> createState() => _WatchSectionState();
+}
+
+class _WatchSectionState extends ConsumerState<_WatchSection> {
+  static const int _initialCount = 3;
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final movie = widget.movie;
+    final scheme = context.cs;
+    final opener = externalWatchOpener();
+    final mineIds = ref.watch(filterViewModelProvider).asData?.value.providerIds ?? const <int>[];
+    final entries = <_OfferEntry>[
+      for (final offer in <WatchOffer>[...movie.flatrate, ...movie.rent, ...movie.buy])
+        _OfferEntry(offer, offer.providerId != null && mineIds.contains(offer.providerId)),
+    ];
+    // 내 OTT를 맨 위로(순서는 유지).
+    final sorted = <_OfferEntry>[
+      ...entries.where((_OfferEntry e) => e.mine),
+      ...entries.where((_OfferEntry e) => !e.mine),
+    ];
+    final visible = _expanded ? sorted : sorted.take(_initialCount).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        SectionHeader(
+          '어디서 볼까',
+          trailing: entries.any((_OfferEntry e) => e.mine)
+              ? Text(
+                  '내 OTT 우선',
+                  style: AppText.meta.copyWith(fontSize: 12, color: scheme.onSurfaceVariant),
+                )
+              : null,
+        ),
+        if (sorted.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              '한국에서 제공 중인 정보를 찾지 못했습니다.',
+              style: AppText.meta.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          )
+        else
+          for (var i = 0; i < visible.length; i++) ...<Widget>[
+            if (i > 0) const SizedBox(height: AppSpacing.x2),
+            _OfferTile(
+              entry: visible[i],
+              movieTitle: movie.title,
+              tmdbWatchLink: movie.justWatchLink,
+              opener: opener,
+            ),
+          ],
+        if (!_expanded && sorted.length > _initialCount)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const Key('watch_more'),
+              onPressed: () => setState(() => _expanded = true),
+              child: Text('${sorted.length - _initialCount}개 더 보기'),
+            ),
+          ),
+        if (movie.justWatchLink != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              key: const Key('tmdb_watch_link'),
+              onPressed: () => _openTmdb(context, opener, movie.justWatchLink),
+              child: const Text('TMDB/JustWatch에서 보기'),
+            ),
+          ),
+        const SizedBox(height: 4),
+        Align(
+          alignment: Alignment.centerRight,
+          child: JustWatchAttribution(
+            key: const Key('justwatch_attribution'),
+            link: movie.justWatchLink,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -608,99 +980,120 @@ Future<void> _openTmdb(BuildContext context, WatchLinkOpener opener, String? lin
   }
 }
 
-class _WatchGroup extends StatelessWidget {
-  const _WatchGroup({
-    required this.title,
-    required this.offers,
+/// OTT 타일: 로고 36 + 이름(+ "내 OTT" 태그) + 구독/대여/구매, 오른쪽에 "바로가기 ↗".
+class _OfferTile extends StatelessWidget {
+  const _OfferTile({
+    required this.entry,
     required this.movieTitle,
     required this.tmdbWatchLink,
     required this.opener,
   });
 
-  final String title;
-  final List<WatchOffer> offers;
+  final _OfferEntry entry;
   final String movieTitle;
   final String? tmdbWatchLink;
   final WatchLinkOpener opener;
 
   @override
   Widget build(BuildContext context) {
-    if (offers.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(title, style: Theme.of(context).textTheme.labelLarge),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: <Widget>[
-              for (final offer in offers)
-                _ProviderChip(
-                  offer: offer,
-                  movieTitle: movieTitle,
-                  tmdbWatchLink: tmdbWatchLink,
-                  opener: opener,
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProviderChip extends StatelessWidget {
-  const _ProviderChip({
-    required this.offer,
-    required this.movieTitle,
-    required this.tmdbWatchLink,
-    required this.opener,
-  });
-
-  final WatchOffer offer;
-  final String movieTitle;
-  final String? tmdbWatchLink;
-  final WatchLinkOpener opener;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scheme = context.cs;
+    final offer = entry.offer;
     final logo = offer.logoUrl;
     return Material(
-      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
-      borderRadius: BorderRadius.circular(14),
+      color: scheme.surfaceContainerHigh,
+      borderRadius: AppRadius.lgAll,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => _open(context),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: SizedBox(
-                  width: 28,
-                  height: 28,
-                  child: logo == null
-                      ? _Letter(name: offer.providerName)
-                      : Image.network(
-                          logo,
-                          fit: BoxFit.cover,
-                          errorBuilder: (BuildContext context, Object error, StackTrace? stack) {
-                            return _Letter(name: offer.providerName);
-                          },
-                        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+            child: Row(
+              children: <Widget>[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: SizedBox(
+                    width: 36,
+                    height: 36,
+                    child: logo == null
+                        ? _Letter(name: offer.providerName)
+                        : Image.network(
+                            logo,
+                            fit: BoxFit.cover,
+                            errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
+                                _Letter(name: offer.providerName),
+                          ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Text(offer.providerName),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Flexible(
+                            child: Text(
+                              offer.providerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.meta.copyWith(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          if (entry.mine) ...<Widget>[
+                            const SizedBox(width: 6),
+                            DecoratedBox(
+                              key: const Key('my_ott_tag'),
+                              decoration: BoxDecoration(
+                                color: scheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(AppRadius.xs + 2),
+                              ),
+                              child: SizedBox(
+                                height: 18,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  child: Center(
+                                    child: Text(
+                                      '✓ 내 OTT',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1,
+                                        color: scheme.onPrimaryContainer,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Text(
+                        entry.typeLabel,
+                        style: AppText.meta.copyWith(fontSize: 12, color: scheme.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '바로가기',
+                  style: AppText.meta.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.primary,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(Icons.open_in_new, size: 14, color: scheme.primary),
+              ],
+            ),
           ),
         ),
       ),
@@ -710,7 +1103,7 @@ class _ProviderChip extends StatelessWidget {
   Future<void> _open(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
     final result = await opener.open(
-      providerId: offer.providerId,
+      providerId: entry.offer.providerId,
       title: movieTitle,
       tmdbWatchLink: tmdbWatchLink,
     );
@@ -727,13 +1120,14 @@ class _Letter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = context.cs;
     final letter = name.isEmpty ? '?' : String.fromCharCode(name.runes.first);
     return ColoredBox(
-      color: AppTheme.indigo,
+      color: scheme.surfaceContainerHighest,
       child: Center(
         child: Text(
           letter,
-          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w700, color: scheme.onSurfaceVariant),
         ),
       ),
     );

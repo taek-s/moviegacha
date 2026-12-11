@@ -61,7 +61,7 @@ class _WatchedSheetState extends State<_WatchedSheet> {
     final theme = Theme.of(context);
     final editing = widget.existing != null;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + bottomSafeInset(context)),
+      padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + bottomSafeInset(context)),
       child: SingleChildScrollView(
         child: Column(
           key: const Key('watched_sheet'),
@@ -70,10 +70,17 @@ class _WatchedSheetState extends State<_WatchedSheet> {
           children: <Widget>[
             Text(
               editing ? '내 별점 수정' : '이미 본 영화로 저장',
-              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+              style: theme.textTheme.titleLarge,
             ),
             const SizedBox(height: 4),
-            Text(widget.title, style: theme.textTheme.bodyMedium),
+            Text(
+              widget.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 16),
             Center(
               child: StarRatingPicker(
@@ -86,7 +93,11 @@ class _WatchedSheetState extends State<_WatchedSheet> {
               _stars <= 0 ? '별을 눌러 점수를 주세요 (반 개 단위)' : '${formatStars(_stars)}점',
               key: const Key('watched_sheet_value'),
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: _stars <= 0
+                    ? theme.colorScheme.onSurfaceVariant
+                    : theme.colorScheme.tertiary,
+              ),
             ),
             const SizedBox(height: 16),
             TextField(
@@ -95,10 +106,7 @@ class _WatchedSheetState extends State<_WatchedSheet> {
               maxLength: ArchiveEntry.memoMaxLength,
               maxLines: 3,
               minLines: 1,
-              decoration: InputDecoration(
-                labelText: '한줄 메모 (선택)',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-              ),
+              decoration: const InputDecoration(labelText: '한줄 메모 (선택)'),
             ),
             const SizedBox(height: 8),
             FilledButton(

@@ -60,6 +60,7 @@ class MovieDetail {
     required this.rent,
     required this.buy,
     this.posterUrl,
+    this.backdropUrl,
     this.year,
     this.runtimeMinutes,
     this.originCountryCode,
@@ -73,6 +74,9 @@ class MovieDetail {
   final String title;
   final String originalTitle;
   final String? posterUrl;
+
+  /// 가로 배경 이미지(TMDB backdrop, w780). 결과 카드 맨 위 히어로에 쓰고, 없으면 null.
+  final String? backdropUrl;
   final int? year;
   final int? runtimeMinutes;
   final List<String> genres;
@@ -105,6 +109,7 @@ class MovieDetail {
       title: title,
       originalTitle: originalTitle,
       posterUrl: posterUrl,
+      backdropUrl: backdropUrl,
       year: year,
       runtimeMinutes: runtimeMinutes,
       genres: genres,

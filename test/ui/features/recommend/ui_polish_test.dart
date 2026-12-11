@@ -15,6 +15,7 @@ import 'package:moviegacha/domain/repositories/settings_repository.dart';
 import 'package:moviegacha/domain/translation/translation_service.dart';
 import 'package:moviegacha/domain/use_cases/recommend_movie.dart';
 import 'package:moviegacha/ui/app_providers.dart';
+import 'package:moviegacha/ui/core/theme/app_theme.dart';
 import 'package:moviegacha/ui/features/recommend/views/draw_button.dart';
 import 'package:moviegacha/ui/features/recommend/views/grade_reveal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -195,10 +196,16 @@ void main() {
     );
     expect(find.text('필터 5'), findsOneWidget);
     expect(find.text('드라마'), findsOneWidget);
+    // 칩이 화면보다 길면 가로로 스크롤해서 봅니다.
+    await tester.dragUntilVisible(
+      find.text('평점 7.5+'),
+      find.byKey(const Key('filter_strip_list')),
+      const Offset(-120, 0),
+    );
     expect(find.text('평점 7.5+'), findsOneWidget);
-    // 접힌 상태는 한 줄(높이 40 이하)입니다.
+    // 접힌 상태는 한 줄(48dp 행)입니다.
     final strip = tester.getSize(find.byKey(const Key('filter_strip_list')));
-    expect(strip.height, lessThanOrEqualTo(40));
+    expect(strip.height, lessThanOrEqualTo(48));
     expect(find.byKey(const Key('filter_strip_expanded')), findsNothing);
 
     await tester.tap(find.byKey(const Key('filter_expand_button')));
@@ -301,6 +308,7 @@ void main() {
     Future<void> pumpButton({required bool busy, required bool enabled}) {
       return tester.pumpWidget(
         MaterialApp(
+          theme: AppTheme.dark(),
           home: Scaffold(
             floatingActionButton: DrawButton(
               extended: true,
@@ -317,7 +325,7 @@ void main() {
     await pumpButton(busy: true, enabled: true);
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.text('뽑는 중'), findsOneWidget);
+    expect(find.text('뽑는 중…'), findsOneWidget);
     await tester.tap(find.byKey(const Key('recommend_button')));
     expect(taps, 0);
 
@@ -364,5 +372,77 @@ void main() {
       tester.getRect(find.byKey(const Key('watched_save'))).bottom,
       lessThanOrEqualTo(screenBottom),
     );
+  });
+
+  testWidgets('result card: 2x2 score tiles, ticket divider, clamped synopsis, grade badge', (
+    WidgetTester tester,
+  ) async {
+    await _pump(tester);
+    await _draw(tester);
+    for (final name in <String>['tmdb', 'imdb', 'rottenTomatoes', 'metacritic']) {
+      expect(find.byKey(Key('score_tile_$name')), findsOneWidget);
+    }
+    expect(
+      tester.getTopLeft(find.byKey(const Key('score_tile_tmdb'))).dy,
+      tester.getTopLeft(find.byKey(const Key('score_tile_imdb'))).dy,
+    );
+    expect(find.byKey(const Key('ticket_divider')), findsOneWidget);
+    expect(find.byKey(const Key('grade_badge')), findsOneWidget);
+    // 긴 줄거리는 접혀 있고 "더보기"로 펼칩니다.
+    final more = find.text('더보기');
+    expect(more, findsWidgets);
+  });
+
+  testWidgets('scrolling the card swaps the app bar title for movie title + grade badge', (
+    WidgetTester tester,
+  ) async {
+    await _pump(tester);
+    await _draw(tester);
+    expect(find.byKey(const Key('app_title')), findsOneWidget);
+    expect(find.byKey(const Key('appbar_grade_badge')), findsNothing);
+
+    _cardScroll(tester).jumpTo(600);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('movie_title_bar')), findsOneWidget);
+    expect(find.byKey(const Key('appbar_grade_badge')), findsOneWidget);
+    expect(find.byKey(const Key('app_title')), findsNothing);
+
+    _cardScroll(tester).jumpTo(0);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app_title')), findsOneWidget);
+    expect(find.byKey(const Key('appbar_grade_badge')), findsNothing);
+  });
+
+  testWidgets('bottom scrim covers 128dp plus the system bar and does not take taps', (
+    WidgetTester tester,
+  ) async {
+    await _pump(tester, bottomInset: _bottomInset);
+    await _draw(tester);
+    final scrim = find.byKey(const Key('bottom_scrim'));
+    expect(scrim, findsOneWidget);
+    expect(tester.getSize(scrim).height, 128 + _bottomInset);
+    expect(find.ancestor(of: scrim, matching: find.byType(IgnorePointer)), findsWidgets);
+  });
+
+  testWidgets('about screen: theme choice, font credit and the license page', (
+    WidgetTester tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const Key('about_button')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('theme_choice')), 300);
+    expect(find.byKey(const Key('theme_choice')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('theme_light')));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.byKey(const Key('theme_choice')))).brightness,
+      Brightness.light,
+    );
+    await tester.scrollUntilVisible(find.byKey(const Key('licenses_button')), 300);
+    expect(find.textContaining('Pretendard'), findsWidgets);
+    await tester.tap(find.byKey(const Key('licenses_button')));
+    await tester.pumpAndSettle();
+    expect(find.byType(LicensePage), findsOneWidget);
   });
 }

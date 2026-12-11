@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/attributions.dart';
+import '../theme/app_text.dart';
+import '../theme/theme_extensions.dart';
 
+/// "시청 정보 제공 JustWatch". TMDB 시청 제공처 데이터를 쓰는 화면에는 이 표기를 꼭 둡니다.
 class JustWatchAttribution extends StatelessWidget {
   const JustWatchAttribution({super.key, this.link});
 
@@ -9,35 +12,25 @@ class JustWatchAttribution extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+    final scheme = context.cs;
+    final muted = AppText.meta.copyWith(
+      fontSize: 11,
       height: 1.4,
+      color: scheme.onSurfaceVariant,
     );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Icon(Icons.live_tv_outlined, size: 18, color: theme.colorScheme.primary),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text.rich(
-            TextSpan(
-              style: muted,
-              children: <InlineSpan>[
-                const TextSpan(text: '시청 정보 제공 '),
-                TextSpan(
-                  text: justWatchAttributionLabel,
-                  style: muted?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: theme.colorScheme.onSurface,
-                  ),
-                ),
-                if (link != null && link!.isNotEmpty) TextSpan(text: '\n$link'),
-              ],
-            ),
+    return Text.rich(
+      TextSpan(
+        style: muted,
+        children: <InlineSpan>[
+          const TextSpan(text: '시청 정보 제공 '),
+          TextSpan(
+            text: justWatchAttributionLabel,
+            style: muted.copyWith(fontWeight: FontWeight.w700, color: scheme.onSurface),
           ),
-        ),
-      ],
+          if (link != null && link!.isNotEmpty) TextSpan(text: '\n$link'),
+        ],
+      ),
+      textAlign: TextAlign.right,
     );
   }
 }

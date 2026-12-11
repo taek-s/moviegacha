@@ -4,6 +4,8 @@ import '../../../../domain/models/genre.dart';
 import '../../../../domain/models/movie_filters.dart';
 import '../../../../domain/models/watch_provider.dart';
 import '../../../core/catalog/filter_options.dart';
+import '../../../core/theme/app_text.dart';
+import '../../../core/theme/app_tokens.dart';
 
 /// 홈 화면 맨 위의 한 줄짜리 필터 요약.
 ///
@@ -41,13 +43,9 @@ class _FilterStripState extends State<FilterStrip> {
         child: ActionChip(
           key: const Key('filter_summary_chip'),
           avatar: Icon(Icons.tune, size: 16, color: theme.colorScheme.onSurfaceVariant),
-          label: Text(
-            '전체 영화에서 뽑기',
-            style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant),
-          ),
+          label: const Text('전체 영화에서 뽑기'),
           visualDensity: VisualDensity.compact,
           materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          side: BorderSide(color: theme.colorScheme.outlineVariant),
           onPressed: widget.onOpenFilters,
         ),
       );
@@ -58,11 +56,16 @@ class _FilterStripState extends State<FilterStrip> {
     ];
     final lead = ActionChip(
       key: const Key('filter_summary_chip'),
-      avatar: const Icon(Icons.tune, size: 16),
+      avatar: Icon(Icons.tune, size: 16, color: theme.colorScheme.onPrimaryContainer),
       label: Text(
         '필터 ${activeFilterCount(filters)}',
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        style: AppText.filterChipLabel.copyWith(
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onPrimaryContainer,
+        ),
       ),
+      backgroundColor: theme.colorScheme.primaryContainer,
+      side: BorderSide.none,
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
       onPressed: widget.onOpenFilters,
@@ -81,7 +84,7 @@ class _FilterStripState extends State<FilterStrip> {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         SizedBox(
-          height: 36,
+          height: AppSpacing.x12,
           child: Row(
             children: <Widget>[
               lead,
@@ -119,14 +122,15 @@ class _FilterStripState extends State<FilterStrip> {
     );
   }
 
+  /// 고른 조건 하나. 선택된 필터 칩(알약, ✓)이고, 누르면 필터 화면이 열립니다.
   Widget _smallChip(String text, {Key? key}) {
-    return Chip(
+    return FilterChip(
       key: key,
-      label: Text(text, style: const TextStyle(fontSize: 12)),
+      label: Text(text),
+      selected: true,
+      onSelected: (_) => widget.onOpenFilters(),
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
     );
   }
 

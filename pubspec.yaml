@@ -64,6 +64,22 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # 폰트는 Pretendard(SIL OFL 1.1)만 씁니다. 400/500/600/700 네 굵기, 원본 파일 그대로입니다.
+  # 라이선스 문구는 앱의 "오픈소스 라이선스" 화면에 등록됩니다(lib/main.dart).
+  assets:
+    - assets/fonts/LICENSE-Pretendard.txt
+  fonts:
+    - family: Pretendard
+      fonts:
+        - asset: assets/fonts/Pretendard-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Pretendard-Medium.otf
+          weight: 500
+        - asset: assets/fonts/Pretendard-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Pretendard-Bold.otf
+          weight: 700
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

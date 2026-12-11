@@ -2,8 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../domain/use_cases/archive_query.dart';
 
-const Color starColor = Color(0xFFF59E0B);
-
 /// 0.5 단위 별점 고르기. 별의 왼쪽 절반을 누르면 .5, 오른쪽 절반을 누르면 정수 점수입니다.
 class StarRatingPicker extends StatelessWidget {
   const StarRatingPicker({super.key, required this.value, required this.onChanged, this.size = 40});
@@ -73,7 +71,8 @@ class StarIcon extends StatelessWidget {
     } else {
       icon = Icons.star_outline_rounded;
     }
-    return Icon(icon, size: size, color: starColor);
+    // 별은 골드 포인트(tertiary)를 씁니다. 다크 #F6C453, 라이트 #8A5E00.
+    return Icon(icon, size: size, color: Theme.of(context).colorScheme.tertiary);
   }
 }
 

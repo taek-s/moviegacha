@@ -15,6 +15,7 @@ class TmdbMoviePayload {
     required this.rent,
     required this.buy,
     this.posterPath,
+    this.backdropPath,
     this.releaseDate,
     this.runtime,
     this.imdbId,
@@ -30,6 +31,7 @@ class TmdbMoviePayload {
   final String originalTitle;
   final String overview;
   final String? posterPath;
+  final String? backdropPath;
   final String? releaseDate;
   final int? runtime;
   final List<String> genres;
@@ -60,6 +62,7 @@ class TmdbMoviePayload {
       overview: overview.trim().isEmpty ? fallback.overview : overview,
       tagline: tagline.trim().isEmpty ? fallback.tagline : tagline,
       posterPath: posterPath ?? fallback.posterPath,
+      backdropPath: backdropPath ?? fallback.backdropPath,
       releaseDate: releaseDate ?? fallback.releaseDate,
       runtime: runtime ?? fallback.runtime,
       genres: genres.isEmpty ? fallback.genres : genres,
@@ -86,6 +89,7 @@ class TmdbMoviePayload {
       overview: overview,
       tagline: tagline,
       posterPath: posterPath,
+      backdropPath: backdropPath,
       releaseDate: releaseDate,
       runtime: runtime,
       genres: genres,
